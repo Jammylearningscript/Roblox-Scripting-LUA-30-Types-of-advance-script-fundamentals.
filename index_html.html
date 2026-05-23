@@ -1,0 +1,3007 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roblox Luau Advanced Systems Architecture</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f7;
+      --ink: #141b20;
+      --muted: #64717b;
+      --panel: #ffffff;
+      --soft: #f9fbfc;
+      --line: #d9e1e7;
+      --line-strong: #b9c5ce;
+      --blue: #2457d6;
+      --blue-soft: #eaf0ff;
+      --teal: #0b827a;
+      --teal-soft: #e4f5f2;
+      --green: #247a3d;
+      --green-soft: #e9f5ec;
+      --amber: #ad650f;
+      --amber-soft: #fff1db;
+      --red: #b54838;
+      --red-soft: #ffe9e4;
+      --purple: #654fc4;
+      --purple-soft: #f0ecff;
+      --shadow: 0 18px 42px rgba(20, 27, 32, 0.10);
+      --radius: 8px;
+      --mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(180deg, rgba(36, 87, 214, 0.08), rgba(11, 130, 122, 0.05) 300px, transparent 560px),
+        var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      letter-spacing: 0;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    a {
+      color: var(--blue);
+      text-decoration: none;
+    }
+
+    a:hover,
+    a:focus-visible {
+      text-decoration: underline;
+    }
+
+    .app {
+      width: min(1660px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: 18px 0 30px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) minmax(270px, 460px) auto;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--blue);
+      font-family: var(--mono);
+      font-weight: 900;
+      box-shadow: var(--shadow);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      line-height: 1.14;
+    }
+
+    .subtitle {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.35;
+    }
+
+    .search {
+      position: relative;
+    }
+
+    .search input {
+      width: 100%;
+      height: 44px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--ink);
+      padding: 0 14px 0 42px;
+      outline: none;
+      box-shadow: 0 10px 26px rgba(20, 27, 32, 0.06);
+    }
+
+    .search input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(36, 87, 214, 0.16);
+    }
+
+    .search-icon {
+      position: absolute;
+      top: 50%;
+      left: 15px;
+      width: 15px;
+      height: 15px;
+      border: 2px solid var(--muted);
+      border-radius: 50%;
+      transform: translateY(-50%);
+    }
+
+    .search-icon::after {
+      content: "";
+      position: absolute;
+      right: -7px;
+      bottom: -4px;
+      width: 8px;
+      height: 2px;
+      border-radius: 999px;
+      background: var(--muted);
+      transform: rotate(45deg);
+    }
+
+    .status {
+      min-width: 240px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.88);
+      padding: 10px 12px;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .track {
+      height: 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #e7edf1;
+    }
+
+    .fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--teal));
+      transition: width 180ms ease;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 286px minmax(340px, 0.95fr) minmax(420px, 1.2fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .pane {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .pane-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(249, 251, 252, 0.88);
+    }
+
+    .pane-title {
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 900;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .pill,
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--muted);
+      padding: 3px 9px;
+      font-size: 0.75rem;
+      white-space: nowrap;
+    }
+
+    .navigator {
+      display: grid;
+      gap: 8px;
+      max-height: calc(100vh - 146px);
+      overflow: auto;
+      padding: 12px;
+    }
+
+    .topic-btn {
+      display: grid;
+      grid-template-columns: 10px 1fr;
+      gap: 10px;
+      width: 100%;
+      min-height: 78px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--ink);
+      text-align: left;
+      padding: 10px;
+      transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+    }
+
+    .topic-btn:hover,
+    .topic-btn:focus-visible {
+      border-color: var(--line-strong);
+      box-shadow: 0 10px 22px rgba(20, 27, 32, 0.08);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .topic-btn.active {
+      border-color: var(--topic-color, var(--blue));
+      box-shadow: 0 0 0 3px var(--topic-soft, var(--blue-soft));
+    }
+
+    .topic-btn.visited .topic-title::after {
+      content: " opened";
+      color: var(--green);
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+
+    .stripe {
+      width: 10px;
+      border-radius: 999px;
+      background: var(--topic-color, var(--blue));
+    }
+
+    .topic-title {
+      display: block;
+      font-weight: 900;
+      font-size: 0.92rem;
+      line-height: 1.24;
+    }
+
+    .topic-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .map-body {
+      display: grid;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    .primer {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--soft);
+      border-left: 5px solid var(--blue);
+      padding: 12px;
+    }
+
+    .primer h2,
+    .part h2,
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 0.98rem;
+    }
+
+    .primer p,
+    .part p,
+    .card p {
+      margin: 0;
+      color: #40505b;
+      line-height: 1.6;
+    }
+
+    .route {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 10px;
+    }
+
+    .route-chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 29px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      color: #33414a;
+      padding: 4px 9px;
+      font-size: 0.77rem;
+      font-weight: 800;
+    }
+
+    .part {
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .part::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 5px;
+      background: var(--part-color, var(--blue));
+    }
+
+    .part-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: start;
+      padding-left: 4px;
+      margin-bottom: 10px;
+    }
+
+    .part-name {
+      display: block;
+      font-weight: 900;
+      line-height: 1.25;
+    }
+
+    .node-grid {
+      display: grid;
+      gap: 8px;
+    }
+
+    .node-btn {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--ink);
+      padding: 9px 10px;
+      text-align: left;
+      transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+    }
+
+    .node-btn:hover,
+    .node-btn:focus-visible {
+      border-color: var(--topic-color, var(--blue));
+      transform: translateX(2px);
+      outline: none;
+    }
+
+    .node-btn.active {
+      border-color: var(--topic-color, var(--blue));
+      background: var(--topic-soft, var(--blue-soft));
+    }
+
+    .node-title {
+      display: block;
+      font-weight: 900;
+      line-height: 1.25;
+      font-size: 0.86rem;
+    }
+
+    .node-subtitle {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.34;
+    }
+
+    .flow-strip {
+      border-top: 1px solid var(--line);
+      background: rgba(249, 251, 252, 0.88);
+      padding: 14px;
+    }
+
+    .flow-label {
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 850;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .flow-path {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .flow-step {
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      background: var(--panel);
+      color: #34434d;
+      padding: 6px 10px;
+      font-size: 0.79rem;
+      font-weight: 800;
+    }
+
+    .flow-arrow {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+
+    .detail {
+      min-height: calc(100vh - 124px);
+    }
+
+    .detail-body {
+      padding: 18px;
+    }
+
+    .kicker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .detail-title {
+      margin: 0;
+      font-size: 1.48rem;
+      line-height: 1.12;
+    }
+
+    .detail-summary {
+      margin: 10px 0 14px;
+      color: #40505b;
+      line-height: 1.65;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 6px;
+      margin: 14px 0;
+    }
+
+    .tab-btn {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #f9fbfc;
+      color: var(--muted);
+      font-weight: 900;
+      font-size: 0.79rem;
+    }
+
+    .tab-btn:hover,
+    .tab-btn:focus-visible {
+      color: var(--ink);
+      border-color: var(--line-strong);
+      outline: none;
+    }
+
+    .tab-btn.active {
+      color: var(--ink);
+      border-color: var(--topic-color, var(--blue));
+      background: var(--topic-soft, var(--blue-soft));
+    }
+
+    .stack {
+      display: grid;
+      gap: 12px;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fbfcfd;
+      padding: 12px;
+      border-left: 4px solid var(--topic-color, var(--blue));
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      padding: 10px;
+    }
+
+    .field-label {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    .field-value {
+      display: block;
+      color: #2d3b44;
+      line-height: 1.52;
+      font-size: 0.9rem;
+    }
+
+    .list {
+      display: grid;
+      gap: 9px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .list li {
+      position: relative;
+      padding-left: 18px;
+      color: #40505b;
+      line-height: 1.56;
+    }
+
+    .list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.68em;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--topic-color, var(--blue));
+    }
+
+    .code-shell {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #172026;
+      overflow: hidden;
+    }
+
+    .code-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #22313b;
+      color: #f0f6f9;
+      font-size: 0.82rem;
+      font-weight: 900;
+    }
+
+    pre {
+      margin: 0;
+      max-height: 450px;
+      overflow: auto;
+      padding: 14px;
+      color: #edf6f8;
+      font-family: var(--mono);
+      font-size: 0.83rem;
+      line-height: 1.55;
+      tab-size: 2;
+    }
+
+    .docs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .docs a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #f8fbff;
+      padding: 5px 9px;
+      font-size: 0.82rem;
+      font-weight: 850;
+    }
+
+    .empty {
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--radius);
+      padding: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1260px) {
+      .topbar {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .status {
+        grid-column: 1 / -1;
+      }
+
+      .layout {
+        grid-template-columns: 300px 1fr;
+      }
+
+      .detail {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .app {
+        width: min(100% - 20px, 1660px);
+        padding-top: 12px;
+      }
+
+      .topbar,
+      .layout,
+      .split,
+      .field-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .status,
+      .detail {
+        grid-column: auto;
+      }
+
+      .navigator {
+        max-height: 390px;
+      }
+
+      .detail-title {
+        font-size: 1.28rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">RAX</div>
+        <div>
+          <h1>Roblox Luau Advanced Systems Architecture</h1>
+          <p class="subtitle">Engineering-level interaction widget for runtime, pattern, and distributed systems thinking in Roblox Studio.</p>
+        </div>
+      </div>
+      <label class="search" for="topicSearch">
+        <span class="search-icon" aria-hidden="true"></span>
+        <input id="topicSearch" type="search" placeholder="Search rollback, replication, ECS, Actors, validation..." autocomplete="off">
+      </label>
+      <div class="status" aria-live="polite">
+        <div class="status-row">
+          <span id="progressText">1 of 30 opened</span>
+          <span>Architecture coverage</span>
+        </div>
+        <div class="track" aria-hidden="true">
+          <div id="progressFill" class="fill"></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="pane" aria-label="Advanced topic navigation">
+        <div class="pane-header">
+          <h2 class="pane-title">Systems Index</h2>
+          <span id="topicCount" class="pill">30 topics</span>
+        </div>
+        <div id="topicList" class="navigator"></div>
+      </aside>
+
+      <section class="pane" aria-label="Architecture map">
+        <div class="pane-header">
+          <h2 class="pane-title">Architecture Map</h2>
+          <span class="pill">three-layer model</span>
+        </div>
+        <div id="mapBody" class="map-body"></div>
+        <div class="flow-strip">
+          <div class="flow-label">Selected system path</div>
+          <div id="flowPath" class="flow-path"></div>
+        </div>
+      </section>
+
+      <section class="pane detail" aria-label="Topic detail">
+        <div id="detailPanel" class="detail-body"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const palette = {
+      blue: ["#2457d6", "#eaf0ff"],
+      teal: ["#0b827a", "#e4f5f2"],
+      green: ["#247a3d", "#e9f5ec"],
+      amber: ["#ad650f", "#fff1db"],
+      red: ["#b54838", "#ffe9e4"],
+      purple: ["#654fc4", "#f0ecff"]
+    };
+
+    const docs = [
+      ["Roblox scripting", "https://create.roblox.com/docs/scripting"],
+      ["Script locations", "https://create.roblox.com/docs/scripting/locations"],
+      ["Remote events and callbacks", "https://create.roblox.com/docs/scripting/events/remote"],
+      ["Bindable events", "https://create.roblox.com/docs/scripting/events/bindable"],
+      ["Parallel Luau", "https://create.roblox.com/docs/scripting/multithreading"],
+      ["Actor BindToMessage", "https://create.roblox.com/docs/reference/engine/classes/Actor/BindToMessage"],
+      ["bit32 library", "https://create.roblox.com/docs/reference/engine/libraries/bit32"],
+      ["RunService", "https://create.roblox.com/docs/reference/engine/classes/RunService"],
+      ["Luau language", "https://create.roblox.com/docs/luau"],
+      ["ModuleScripts", "https://create.roblox.com/docs/scripting/module"]
+    ];
+
+    const route = [
+      "State",
+      "Time",
+      "Network",
+      "Authority",
+      "Patterns",
+      "Simulation",
+      "Parallelism",
+      "Compression",
+      "Lifecycle",
+      "Observability"
+    ];
+
+    const tabs = [
+      ["thesis", "Thesis"],
+      ["mechanics", "Mechanics"],
+      ["invariants", "Invariants"],
+      ["implementation", "Implementation"],
+      ["failure", "Failure Modes"],
+      ["instrumentation", "Instrumentation"]
+    ];
+
+    const parts = [
+      {
+        id: "part1",
+        name: "Part 1: Runtime Substrate",
+        color: "blue",
+        description: "The engine-facing layer: state, time, network, authority, lifecycle, and data flow."
+      },
+      {
+        id: "part2",
+        name: "Part 2: Architectural Patterns",
+        color: "teal",
+        description: "The modeling layer: patterns that transform raw scripts into explicit systems."
+      },
+      {
+        id: "part3",
+        name: "Part 3: Advanced Distributed Systems",
+        color: "purple",
+        description: "The high-end layer: parallel execution, compression, rollback, interpolation, batching, and framework-scale design."
+      }
+    ];
+
+    const topics = [
+      {
+        id: "state-management",
+        title: "State Management",
+        part: "part1",
+        layer: "Runtime Substrate",
+        color: "blue",
+        summary: "State management is the discipline of defining authoritative ownership, mutation boundaries, versioning, and visibility of data across server, client, modules, replicated Instances, and transient simulation.",
+        path: ["Source of truth", "Mutation API", "Versioned snapshot", "Derived views", "Reconciliation"],
+        thesis: "State is not just variables. In Roblox architecture, state is every value that can influence behavior: Instance properties, attributes, ModuleScript tables, player session tables, remote payloads, physics transforms, UI view models, and temporary prediction buffers. Advanced state management begins by separating authoritative state from derived state, persistent state from ephemeral state, and shared state from local view state. Without that separation, systems become order-dependent and remote-driven behavior becomes exploit-prone.",
+        mechanics: [
+          "Define one writer for each state domain. Combat health, inventory ownership, match phase, player progression, and NPC simulation should not be written by arbitrary scripts.",
+          "Use explicit mutation APIs rather than direct table writes across systems. A function like InventoryService.GrantItem is easier to validate, instrument, and rollback than inventory[player][id] = true scattered everywhere.",
+          "Maintain version numbers or sequence IDs for networked state. A stale client update should never overwrite newer authority.",
+          "Separate raw state from derived views. The server may store inventory item IDs while the client derives sorted UI rows, rarity color, and selected slot view state.",
+          "Treat Instance replication as a transport mechanism, not a complete state architecture. Attributes, ValueObjects, and replicated properties are useful, but ownership and validation still need explicit design."
+        ],
+        invariants: [
+          "Every persistent or competitive state domain has a single authoritative owner.",
+          "Every mutation path validates preconditions before modifying state.",
+          "Derived state can be recomputed from authoritative state or discarded safely.",
+          "Network-delivered state is monotonic by version, tick, or sequence.",
+          "Cleanup removes state for players, entities, connections, and temporary sessions."
+        ],
+        implementation: [
+          "Create state modules with read APIs and write APIs. Expose mutation functions, not raw tables.",
+          "Use immutable-ish update style for critical snapshots: create a new record or increment a version whenever meaning changes.",
+          "Use attributes for small replicated facts and remotes for structured events. Do not replicate entire nested state trees every time one field changes.",
+          "Use reducer-style functions for complicated state transitions. Reducers make transition legality auditable.",
+          "Build state inspectors that report owner, version, last writer, and size."
+        ],
+        failure: [
+          "Two systems write the same field and the final value depends on event timing.",
+          "Client view state is mistaken for authoritative server state.",
+          "A stale remote acknowledgement overwrites newer prediction or UI state.",
+          "State tables retain Player keys after PlayerRemoving.",
+          "A ModuleScript singleton silently becomes shared mutable global state across unrelated systems."
+        ],
+        instrumentation: [
+          "Track mutation count per state domain per frame or per server tick.",
+          "Log state version, writer system, player/entity key, and transition name for critical mutations.",
+          "Expose debug commands to dump one player's authoritative state and derived client view.",
+          "Add assertions for impossible transitions and nil owner writes.",
+          "Measure serialized payload size before replicating snapshots."
+        ],
+        code: `local StateStore = {}
+StateStore.__index = StateStore
+
+function StateStore.new(initial)
+  return setmetatable({
+    version = 0,
+    value = initial,
+    lastWriter = "bootstrap"
+  }, StateStore)
+end
+
+function StateStore:mutate(writer, reducer)
+  local nextValue = reducer(self.value)
+  if nextValue == nil then
+    error("Reducer returned nil for " .. writer)
+  end
+
+  self.version += 1
+  self.value = nextValue
+  self.lastWriter = writer
+
+  return self.value, self.version
+end
+
+return StateStore`
+      },
+      {
+        id: "execution-flow",
+        title: "Execution Flow & Timing",
+        part: "part1",
+        layer: "Runtime Substrate",
+        color: "amber",
+        summary: "Execution flow is the control of ordering, scheduling, frame phases, yielding behavior, and latency boundaries across Roblox's event loop, task scheduler, RunService events, and asynchronous APIs.",
+        path: ["Frame phase", "Event callback", "Yield boundary", "Scheduler queue", "Deterministic order"],
+        thesis: "Timing bugs are architecture bugs. Roblox code is event-driven and may yield at WaitForChild, task.wait, remote invokes, DataStore calls, physics events, and async callbacks. Advanced execution flow design makes scheduling explicit: what runs in response to an event, what runs on Heartbeat, what may yield, what must never yield, and what ordering guarantee exists between systems.",
+        mechanics: [
+          "Separate frame-driven simulation from event-driven command ingestion. Commands can arrive at arbitrary times, but simulation should consume them at controlled boundaries.",
+          "Treat every yield as a possible reentrancy point. After a yield, assumptions about state, player presence, object existence, or match phase may be stale.",
+          "Use RunService phases intentionally. RenderStepped is client render work; Heartbeat is post-physics frame work; server simulation should avoid client-only render dependencies.",
+          "Use task.defer for work that should run after the current call stack and task.spawn for concurrent fire-and-forget work with caution.",
+          "Avoid RemoteFunction or InvokeClient in critical loops because they introduce blocking network waits and failure surfaces."
+        ],
+        invariants: [
+          "Critical state transitions happen at a known boundary, not inside arbitrary nested callbacks.",
+          "Functions that may yield are named or documented as yielding.",
+          "No unbounded loop runs without a wait, event, or deterministic exit.",
+          "Frame updates have a fixed or bounded workload budget.",
+          "Startup order is explicit and does not depend on Explorer enumeration accidents."
+        ],
+        implementation: [
+          "Create a scheduler layer that queues commands and flushes them on Heartbeat or fixed ticks.",
+          "Represent long-running flows as state machines instead of chained waits.",
+          "Use cancellation tokens or generation numbers for async tasks tied to players, UI screens, or rounds.",
+          "Guard post-yield code by rechecking player.Parent, character existence, and current phase.",
+          "Instrument execution time for per-frame systems and reject new work if queues exceed a budget."
+        ],
+        failure: [
+          "A callback yields, state changes elsewhere, and the resumed callback writes stale data.",
+          "Startup scripts race because one script requires a module before another system initializes it.",
+          "A while loop produces frame spikes or never stops after the owning object is destroyed.",
+          "RemoteFunction deadlocks or stalls gameplay when the other side fails to respond.",
+          "Event order is assumed but not guaranteed by architecture."
+        ],
+        instrumentation: [
+          "Measure milliseconds per system per Heartbeat.",
+          "Track queue length, max latency, and dropped jobs.",
+          "Log when a yielding function resumes into an invalid phase or missing owner.",
+          "Count active loops/tasks per subsystem.",
+          "Add startup traces: module initialized, service started, connections established."
+        ],
+        code: `local RunService = game:GetService("RunService")
+
+local CommandScheduler = {}
+CommandScheduler.queue = {}
+
+function CommandScheduler.enqueue(command)
+  table.insert(CommandScheduler.queue, command)
+end
+
+RunService.Heartbeat:Connect(function(dt)
+  local queue = CommandScheduler.queue
+  CommandScheduler.queue = {}
+
+  for _, command in queue do
+    command:apply(dt)
+  end
+end)
+
+return CommandScheduler`
+      },
+      {
+        id: "networking-replication",
+        title: "Networking & Replication",
+        part: "part1",
+        layer: "Runtime Substrate",
+        color: "teal",
+        summary: "Networking and replication define how state, commands, effects, ownership, and acknowledgements move between server authority and client presentation.",
+        path: ["Intent", "Remote schema", "Server validate", "Authoritative state", "Replication or ack"],
+        thesis: "Roblox replication is a platform service, not an application protocol. Engine replication moves supported Instance state; RemoteEvents and RemoteFunctions move explicit messages. Advanced networking designs separate command messages, state snapshots, event notifications, cosmetic effects, and acknowledgements. A client should not send final truth. A server should not spam full snapshots when deltas or state IDs are sufficient.",
+        mechanics: [
+          "RemoteEvent is asynchronous intent or notification. RemoteFunction is request-response and should be used sparingly because it yields.",
+          "ReplicatedStorage is shared visibility, not shared trust. Clients can inspect remotes, module code, and replicated config.",
+          "Server-to-client messages should be categorized: authoritative correction, state delta, effect event, UI message, or protocol acknowledgement.",
+          "Client-to-server messages should be treated as untrusted commands with schema validation, rate limits, and phase checks.",
+          "Replication cost includes frequency, payload size, fanout count, serialization, and downstream client processing."
+        ],
+        invariants: [
+          "No client remote payload is trusted without schema and semantic validation.",
+          "Every remote has a documented payload contract and owner service.",
+          "Hot network paths use compact payloads and avoid unnecessary Instance references.",
+          "Authoritative state updates are monotonic by tick, version, or sequence.",
+          "Cosmetic events cannot mutate trusted server state."
+        ],
+        implementation: [
+          "Group remotes by feature and name them as commands or facts: RequestDash, InventoryDelta, RoundPhaseChanged.",
+          "Use protocol modules that encode/decode payloads and centralize validation.",
+          "Prefer server state plus client view derivation over streaming every UI detail.",
+          "Use unreliable-style semantics only for data that can be dropped safely; otherwise design explicit acknowledgement.",
+          "Record bytes-per-second estimates and remote call frequencies for each feature."
+        ],
+        failure: [
+          "A remote named Action accepts arbitrary action strings with arbitrary payloads.",
+          "Server sends full inventory tables on every small change.",
+          "RemoteFunction is used for per-frame movement or combat decisions.",
+          "Client sends positions, damage, or rewards as final truth.",
+          "A replicated ModuleScript contains server secrets or anti-cheat constants."
+        ],
+        instrumentation: [
+          "Count remote calls per player per route.",
+          "Track payload sizes and fanout.",
+          "Log validation rejection reason without dumping sensitive payloads.",
+          "Measure server time spent in remote handlers.",
+          "Expose protocol version and last acknowledged sequence in debug overlays."
+        ],
+        code: `local RemoteSchema = {}
+
+function RemoteSchema.validateDash(payload)
+  if type(payload) ~= "table" then
+    return false, "payload_not_table"
+  end
+  if typeof(payload.direction) ~= "Vector3" then
+    return false, "direction_not_vector"
+  end
+  if type(payload.sequence) ~= "number" then
+    return false, "sequence_not_number"
+  end
+  if payload.direction.Magnitude > 1.05 then
+    return false, "direction_out_of_range"
+  end
+  return true
+end
+
+return RemoteSchema`
+      },
+      {
+        id: "security-validation",
+        title: "Security Validation",
+        part: "part1",
+        layer: "Runtime Substrate",
+        color: "red",
+        summary: "Security validation is the enforcement layer that transforms untrusted client intent into accepted or rejected server commands.",
+        path: ["Untrusted input", "Schema", "Rate limit", "Semantic check", "Commit or reject"],
+        thesis: "Security in Roblox is primarily server authority, narrow protocols, and validation discipline. The client is not a secure environment. Obfuscation, UI gating, and hidden LocalScripts do not protect game state. Advanced validation evaluates type, range, rate, ownership, cooldown, spatial possibility, phase legality, replay resistance, and economic consistency before mutation.",
+        mechanics: [
+          "Schema validation answers whether the payload has the expected shape.",
+          "Semantic validation answers whether the requested action is legal in the current authoritative world.",
+          "Temporal validation checks cooldowns, sequence monotonicity, and rate limits.",
+          "Spatial validation checks distance, line of sight, physics plausibility, and server-known character state.",
+          "Economic validation checks inventory, currency, price, grants, and idempotency."
+        ],
+        invariants: [
+          "No remote handler mutates trusted state before validation succeeds.",
+          "Validation rejects closed: missing data, wrong type, stale phase, or unknown action is failure.",
+          "Server derives player identity from OnServerEvent's player argument, never from client payload.",
+          "Rate limits are per player, per route, and usually per action class.",
+          "Rejections are observable by developers but not exploitable as an oracle."
+        ],
+        implementation: [
+          "Centralize validator functions and keep route handlers short.",
+          "Use token buckets or leaky buckets for high-frequency commands.",
+          "Use idempotency keys for purchases and rewards.",
+          "Validate against server-owned state, not client-echoed state.",
+          "Add audit logs for high-value transitions such as purchases, trades, rewards, and matchmaking."
+        ],
+        failure: [
+          "Client sends targetPlayer and server uses it directly for reward or damage attribution.",
+          "Server validates type but not phase, distance, cooldown, or ownership.",
+          "Rate limits are global and punish all players for one player's abuse.",
+          "Purchase handler subtracts coins after granting item and fails halfway.",
+          "Validation code is duplicated and diverges between routes."
+        ],
+        instrumentation: [
+          "Expose reject counters by route and reason.",
+          "Log suspicious rate spikes with player UserId and route name.",
+          "Track accepted/rejected ratio per remote.",
+          "Measure validation latency for hot routes.",
+          "Add invariant assertions after mutation: nonnegative currency, no duplicate unique items, legal phase."
+        ],
+        code: `local buckets = {}
+
+local function allow(player, route, now)
+  local key = player.UserId .. ":" .. route
+  local bucket = buckets[key] or {tokens = 10, last = now}
+
+  local elapsed = now - bucket.last
+  bucket.tokens = math.min(10, bucket.tokens + elapsed * 5)
+  bucket.last = now
+
+  if bucket.tokens < 1 then
+    buckets[key] = bucket
+    return false
+  end
+
+  bucket.tokens -= 1
+  buckets[key] = bucket
+  return true
+end`
+      },
+      {
+        id: "event-driven",
+        title: "Event-Driven Architecture",
+        part: "part1",
+        layer: "Runtime Substrate",
+        color: "purple",
+        summary: "Event-driven architecture models system interaction as facts, signals, and subscriptions rather than direct imperative calls between every subsystem.",
+        path: ["Fact occurs", "Signal boundary", "Observers react", "Side effects", "Cleanup"],
+        thesis: "Roblox is inherently event-driven: PlayerAdded, Touched, Changed, BindableEvents, RemoteEvents, and custom Signals are all event mechanisms. Advanced event architecture differentiates domain events from commands. A command asks a system to do something. A domain event states that something happened. This distinction prevents hidden chains of control flow and keeps systems decoupled without losing causality.",
+        mechanics: [
+          "Events should describe completed facts: MatchStarted, HealthChanged, InventoryGranted, StateTransitioned.",
+          "Commands should be routed to owners: RequestPurchase, ApplyDamage, StartRound.",
+          "Event payloads should be minimal and stable. Include IDs and version/tick when ordering matters.",
+          "Subscriptions create lifecycle obligations. Every temporary observer needs a disconnect owner.",
+          "Critical rule ordering should not depend on arbitrary observer order."
+        ],
+        invariants: [
+          "Domain events do not decide authority; owner systems decide and then publish facts.",
+          "Observers do not mutate the publisher's internal state directly.",
+          "Temporary subscriptions are disconnected when their owner ends.",
+          "Event chains have bounded depth and are traceable.",
+          "Payload schemas remain backward compatible or versioned."
+        ],
+        implementation: [
+          "Create typed Signal modules or event bus modules with named events.",
+          "Keep synchronous domain events short; defer expensive observer work.",
+          "Use event trace IDs for long chains.",
+          "Separate internal server signals from remote client notifications.",
+          "Document whether each event is pre-commit, post-commit, local-only, or replicated."
+        ],
+        failure: [
+          "Event A fires Event B fires Event C and debugging requires reading half the codebase.",
+          "A listener assumes it runs before another listener.",
+          "A UI listener survives after the screen closes.",
+          "A BindableEvent is used as a replacement for proper module boundaries.",
+          "An event name is command-like and hides ownership."
+        ],
+        instrumentation: [
+          "Track event name, publisher, listener count, and duration.",
+          "Warn when listener count grows unexpectedly.",
+          "Record event chain trace IDs during development.",
+          "Log slow listeners separately from publisher duration.",
+          "Expose active subscriptions per feature."
+        ],
+        code: `local EventBus = {}
+EventBus.listeners = {}
+
+function EventBus.on(eventName, callback)
+  local bucket = EventBus.listeners[eventName] or {}
+  EventBus.listeners[eventName] = bucket
+
+  local token = {}
+  bucket[token] = callback
+
+  return function()
+    bucket[token] = nil
+  end
+end
+
+function EventBus.emit(eventName, payload)
+  local bucket = EventBus.listeners[eventName]
+  if not bucket then
+    return
+  end
+
+  for _, callback in bucket do
+    callback(payload)
+  end
+end`
+      },
+      {
+        id: "script-architecture",
+        title: "Script Architecture & Organization",
+        part: "part1",
+        layer: "Runtime Substrate",
+        color: "blue",
+        summary: "Script architecture is the decomposition of code into runtime entry points, modules, services, controllers, domain boundaries, dependency rules, and startup order.",
+        path: ["Entry point", "Composition root", "Services", "Controllers", "Domain modules"],
+        thesis: "Roblox projects fail structurally when every Script becomes a local island of behavior. Advanced organization uses composition roots, feature services, controllers, shared schemas, and clear dependency direction. Entry scripts start the app; modules implement systems; remotes are protocol surfaces; configs are data; domain modules express rules.",
+        mechanics: [
+          "Use ServerScriptService for server composition roots and server-only services.",
+          "Use StarterPlayerScripts or client RunContext scripts for client composition roots.",
+          "Use ReplicatedStorage only for shared, client-visible code and protocol objects.",
+          "Separate domain rules from presentation and transport.",
+          "Use dependency direction: high-level features depend on lower-level utilities, not the reverse."
+        ],
+        invariants: [
+          "Every module has one reason to change.",
+          "No server secret or trusted mutation logic lives in replicated shared code.",
+          "Startup order is explicit and deterministic.",
+          "Dependencies flow inward toward utilities and domain primitives.",
+          "Transport code does not contain core domain rules."
+        ],
+        implementation: [
+          "Create ServerMain and ClientMain entry scripts.",
+          "Use folders such as ServerServices, ClientControllers, Shared, Protocol, Config, and Domain.",
+          "Require modules at composition roots and pass dependencies explicitly.",
+          "Avoid cyclic requires by extracting shared lower-level modules.",
+          "Document ownership of each remote and state table."
+        ],
+        failure: [
+          "A module named Manager controls unrelated systems.",
+          "Circular require returns partially initialized modules.",
+          "Client controller directly knows server service internals.",
+          "Remote handlers contain business logic and UI assumptions.",
+          "Startup depends on alphabetical script execution order."
+        ],
+        instrumentation: [
+          "Log service initialization order and elapsed time.",
+          "Detect circular requires in development conventions.",
+          "Expose a registry of started services and active controllers.",
+          "Track module load time and memory footprint.",
+          "Run architecture lint checks for forbidden dependency paths."
+        ],
+        code: `local ServerMain = {}
+
+local ServerScriptService = game:GetService("ServerScriptService")
+local Services = ServerScriptService:WaitForChild("ServerServices")
+
+local RewardService = require(Services:WaitForChild("RewardService"))
+local RoundService = require(Services:WaitForChild("RoundService"))
+
+function ServerMain.start()
+  RewardService.start()
+  RoundService.start({
+    rewards = RewardService
+  })
+end
+
+ServerMain.start()`
+      },
+      {
+        id: "synchronization",
+        title: "Synchronization",
+        part: "part1",
+        layer: "Runtime Substrate",
+        color: "teal",
+        summary: "Synchronization is the alignment of state, time, sequence, ownership, and completion across asynchronous systems, clients, server, and parallel workers.",
+        path: ["Local action", "Sequence", "Authority", "Ack", "Reconcile"],
+        thesis: "Synchronization is not merely making values equal. It is deciding which values need equality, when equality is required, how staleness is detected, and what conflict policy resolves divergence. In Roblox, synchronization appears in client-server acknowledgement, server-client replication, asset loading, character lifecycle, Actor messages, and startup dependency ordering.",
+        mechanics: [
+          "Use sequence numbers to detect old commands, old acknowledgements, and duplicate messages.",
+          "Use version fields for replicated snapshots and state deltas.",
+          "Use barriers only where necessary; over-synchronization creates latency and fragility.",
+          "Use idempotent handlers so repeated messages do not duplicate irreversible effects.",
+          "Use ownership transfer protocols when a system changes the authoritative owner of an entity or resource."
+        ],
+        invariants: [
+          "Every acknowledgement refers to an explicit command sequence or version.",
+          "Stale messages are ignored or transformed, never blindly applied.",
+          "Idempotent operations are safe to retry.",
+          "Synchronization waiters have cancellation and timeout policy.",
+          "Cross-system handoffs define who owns state before and after the handoff."
+        ],
+        implementation: [
+          "Attach sequence IDs to client commands and server confirmations.",
+          "Use generation tokens for UI screens, characters, rounds, and async requests.",
+          "Use promise-like patterns or explicit callbacks for startup dependencies.",
+          "Use task.synchronize after parallel work before touching serial-only state.",
+          "Represent sync status in debug overlays: pending, acked, stale, corrected."
+        ],
+        failure: [
+          "Client applies an old server snapshot after a newer local prediction.",
+          "Async load completes after the UI was destroyed and mutates dead UI.",
+          "Two systems wait on each other and neither starts.",
+          "A repeated reward message grants duplicates.",
+          "Parallel worker result arrives after the job was cancelled."
+        ],
+        instrumentation: [
+          "Track pending command count and max age.",
+          "Log stale snapshot rejection count.",
+          "Measure time from command send to authoritative acknowledgement.",
+          "Track cancelled async completions.",
+          "Expose generation IDs and last applied version in debug state."
+        ],
+        code: `local function applySnapshot(localState, snapshot)
+  if snapshot.version <= localState.version then
+    return false, "stale_snapshot"
+  end
+
+  localState.version = snapshot.version
+  localState.position = snapshot.position
+  localState.velocity = snapshot.velocity
+
+  return true
+end`
+      },
+      {
+        id: "memory-management",
+        title: "Memory Management",
+        part: "part1",
+        layer: "Runtime Substrate",
+        color: "green",
+        summary: "Memory management in Roblox Luau is the control of references, connections, Instances, tables, closures, caches, and task lifetimes so dead gameplay objects do not remain reachable.",
+        path: ["Allocate", "Own", "Use", "Disconnect", "Release"],
+        thesis: "Luau has garbage collection, but garbage collection only reclaims unreachable memory. If a connection, closure, table, cache, or global module table still references an object, the object remains logically alive. Advanced memory management is ownership discipline: every allocation has an owner, every owner has cleanup, and every cache has bounds.",
+        mechanics: [
+          "RBXScriptConnection callbacks can retain closures, player references, UI objects, and service tables.",
+          "Tables keyed by Player or Instance must be cleared when the key leaves lifecycle.",
+          "Long-lived ModuleScripts can accidentally retain per-round or per-player state forever.",
+          "Instance:Destroy removes Instances from the hierarchy, but Lua references can still exist.",
+          "Caches should use explicit eviction, size limits, or weak tables where appropriate."
+        ],
+        invariants: [
+          "Every connection created by an object is owned by a cleanup scope.",
+          "Every Player-keyed table removes entries on PlayerRemoving.",
+          "Every temporary Instance has a destroy owner.",
+          "Every cache has a maximum size, expiry, or weak reference strategy.",
+          "No task loop outlives the feature, player, character, or round it belongs to."
+        ],
+        implementation: [
+          "Use a Maid/Janitor/Trove-style scope to collect connections, Instances, and cleanup callbacks.",
+          "Store player session data in one owner service with PlayerRemoving cleanup.",
+          "Clear large arrays after batch jobs with table.clear.",
+          "Avoid capturing heavy objects in long-lived closures.",
+          "Build memory smoke tests that repeatedly create/destroy the feature and watch counts."
+        ],
+        failure: [
+          "UI is destroyed but event callbacks still reference it.",
+          "Player data remains in session tables after leaving.",
+          "Caches grow with every item/asset/entity ever seen.",
+          "Task loops continue after a round ends.",
+          "Debug histories retain large snapshots indefinitely."
+        ],
+        instrumentation: [
+          "Count active connections per feature.",
+          "Track table sizes for caches and session stores.",
+          "Track active loops/tasks by owner.",
+          "Expose created/destroyed Instance counts in stress tests.",
+          "Record memory after repeated lifecycle cycles."
+        ],
+        code: `local Scope = {}
+Scope.__index = Scope
+
+function Scope.new()
+  return setmetatable({items = {}}, Scope)
+end
+
+function Scope:add(item)
+  table.insert(self.items, item)
+  return item
+end
+
+function Scope:cleanup()
+  for _, item in self.items do
+    if typeof(item) == "RBXScriptConnection" then
+      item:Disconnect()
+    elseif typeof(item) == "Instance" then
+      item:Destroy()
+    elseif type(item) == "function" then
+      item()
+    end
+  end
+  table.clear(self.items)
+end`
+      },
+      {
+        id: "performance-optimization",
+        title: "Performance & Optimization",
+        part: "part1",
+        layer: "Runtime Substrate",
+        color: "amber",
+        summary: "Performance optimization is the controlled reduction of CPU, memory, network, physics, rendering, and allocation cost using measurement rather than intuition.",
+        path: ["Measure", "Locate hot path", "Reduce work", "Batch or cache", "Verify"],
+        thesis: "Optimization is not aesthetic code compression. It is a feedback loop: measure, identify the bottleneck, change the relevant algorithm or data layout, then verify the result. Roblox performance spans Luau execution, physics, rendering, replication, asset loading, garbage collection, and server scalability. Optimizing the wrong layer produces complexity without gain.",
+        mechanics: [
+          "Hot loops dominate CPU cost. A small inefficiency inside a loop over hundreds of entities can exceed a large one-time setup cost.",
+          "Allocation rate influences garbage collector pressure. Per-frame table creation can create spikes.",
+          "Network optimization requires reducing frequency, payload size, and fanout.",
+          "Physics cost is influenced by moving assemblies, constraints, collision complexity, and ownership.",
+          "Rendering cost on clients is different from server CPU cost; measure both separately."
+        ],
+        invariants: [
+          "No optimization is accepted without a before/after measurement.",
+          "Hot paths avoid unnecessary allocation and deep hierarchy traversal.",
+          "Per-frame systems have bounded workload.",
+          "Network messages are frequency-budgeted.",
+          "Readability is preserved unless measurement justifies complexity."
+        ],
+        implementation: [
+          "Use microprofiler, debug timings, and custom counters around systems.",
+          "Hoist service lookups, constants, and stable references outside loops.",
+          "Batch work over multiple frames when full processing is not urgent.",
+          "Use spatial partitioning or tags instead of scanning all Workspace descendants.",
+          "Cache derived data with explicit invalidation."
+        ],
+        failure: [
+          "Premature bit packing or parallelism makes bugs harder while saving nothing.",
+          "A script calls GetDescendants every frame.",
+          "Remote events send full state to all clients for local-only changes.",
+          "Per-frame code allocates many temporary tables.",
+          "Optimization removes validation or architecture boundaries."
+        ],
+        instrumentation: [
+          "Record p50/p95/p99 system time.",
+          "Track allocations indirectly with table creation counts in hot paths.",
+          "Measure remote calls and payload size per feature.",
+          "Track entities processed per frame and backlog.",
+          "Store before/after profiles with scenario names."
+        ],
+        code: `local Profiler = {}
+
+function Profiler.measure(label, callback)
+  local start = os.clock()
+  local result = callback()
+  local elapsed = (os.clock() - start) * 1000
+
+  if elapsed > 2 then
+    warn(string.format("%s took %.2f ms", label, elapsed))
+  end
+
+  return result
+end`
+      },
+      {
+        id: "data-flow-thinking",
+        title: "Data Flow Thinking",
+        part: "part1",
+        layer: "Runtime Substrate",
+        color: "blue",
+        summary: "Data flow thinking models systems as transformations from inputs to authoritative state, derived views, side effects, and replicated outputs.",
+        path: ["Input", "Validate", "Transform", "Commit", "Publish"],
+        thesis: "Most script bugs become obvious when expressed as data flow. What enters the system? Who validates it? What state changes? What is derived? What effects are emitted? What is persisted or replicated? This model is stronger than reading scripts as loose event callbacks because it forces every boundary to expose ownership, order, and transformation.",
+        mechanics: [
+          "Inputs include remotes, engine events, timers, physics contacts, DataStore responses, and UI events.",
+          "Transforms should be deterministic where possible and side-effect-light until commit.",
+          "Commits mutate authoritative state through one owner.",
+          "Publications notify observers, clients, UI, analytics, or persistence systems.",
+          "Derived data should be recomputable and disposable."
+        ],
+        invariants: [
+          "Every data path has explicit input, validation, transformation, commit, and publication stages.",
+          "Untrusted input never skips validation.",
+          "Side effects happen after the commit point unless deliberately pre-commit.",
+          "Derived views do not write authoritative state directly.",
+          "Data paths are observable in logs or debug traces."
+        ],
+        implementation: [
+          "Diagram feature flows before coding remotes or services.",
+          "Name functions by flow phase: validatePurchase, computeGrant, commitGrant, publishInventoryDelta.",
+          "Use command objects for complex feature flows.",
+          "Use events to publish facts after commit.",
+          "Use data-flow debug traces with correlation IDs."
+        ],
+        failure: [
+          "UI button directly changes server state without a protocol contract.",
+          "Validation and commit are interleaved so partial mutation occurs before rejection.",
+          "Persistence writes derived or stale state.",
+          "Observers mutate the state they observe.",
+          "A flow has no single place to inspect why it rejected."
+        ],
+        instrumentation: [
+          "Trace input ID, validation result, commit version, and published event names.",
+          "Measure flow latency from input to publication.",
+          "Track rejection reason distribution.",
+          "Expose last flow trace for each player.",
+          "Assert post-commit state consistency."
+        ],
+        code: `local function handlePurchase(player, command)
+  local ok, reason = validatePurchase(player, command)
+  if not ok then
+    return false, reason
+  end
+
+  local grant = computeGrant(player, command)
+  local version = commitGrant(player, grant)
+  publishInventoryDelta(player, grant, version)
+
+  return true, version
+end`
+      },
+      {
+        id: "oop",
+        title: "Object-Oriented Programming (OOP)",
+        part: "part2",
+        layer: "Architectural Patterns",
+        color: "teal",
+        summary: "OOP in Luau models coherent state plus behavior behind explicit object boundaries using tables, metatables, constructors, methods, and lifecycle ownership.",
+        path: ["Constructor", "State fields", "Methods", "Invariants", "Destroy"],
+        thesis: "OOP is useful when a runtime concept has identity, lifecycle, private state, and behavior that should enforce invariants. In Luau, OOP is a convention built from tables and metatables, not a class keyword. Advanced OOP emphasizes composition, narrow interfaces, lifecycle cleanup, and explicit ownership rather than inheritance trees.",
+        mechanics: [
+          "Constructors produce valid objects with required fields initialized.",
+          "Methods enforce invariants around internal state instead of exposing raw tables everywhere.",
+          "Composition is usually safer than deep inheritance in Roblox gameplay systems.",
+          "Destroy methods release connections, Instances, tasks, and references.",
+          "Type annotations can document object shape and reduce accidental misuse."
+        ],
+        invariants: [
+          "Objects cannot be constructed into invalid partial states.",
+          "Object state is mutated through methods, not arbitrary external field writes.",
+          "Destroy is idempotent and safe to call more than once.",
+          "Dependencies are injected or passed explicitly.",
+          "Shared class tables do not contain per-instance mutable state."
+        ],
+        implementation: [
+          "Use Class.__index = Class and setmetatable for instances.",
+          "Keep constructor config explicit.",
+          "Use private local helper functions for internal algorithms.",
+          "Prefer object composition for subsystems such as Cooldown, Scope, StateMachine, and ViewModel.",
+          "Add debug identifiers for long-lived objects."
+        ],
+        failure: [
+          "Class table stores mutable per-object fields shared by all instances.",
+          "Methods require global services that are not declared dependencies.",
+          "Destroy misses a connection and callbacks run after object death.",
+          "Inheritance hierarchy encodes gameplay rules that should be components or config.",
+          "External code mutates fields and bypasses invariants."
+        ],
+        instrumentation: [
+          "Count live instances per class.",
+          "Track object creation and destruction sites.",
+          "Assert method calls after Destroy.",
+          "Log invariant failures with object debug ID.",
+          "Measure per-object update cost if objects tick."
+        ],
+        code: `local DoorController = {}
+DoorController.__index = DoorController
+
+function DoorController.new(model, scope)
+  local self = setmetatable({
+    model = model,
+    isOpen = false,
+    destroyed = false,
+    scope = scope
+  }, DoorController)
+
+  return self
+end
+
+function DoorController:setOpen(isOpen)
+  assert(not self.destroyed, "DoorController destroyed")
+  self.isOpen = isOpen
+  self.model:SetAttribute("Open", isOpen)
+end
+
+function DoorController:destroy()
+  if self.destroyed then
+    return
+  end
+  self.destroyed = true
+  self.scope:cleanup()
+end`
+      },
+      {
+        id: "fsm",
+        title: "Finite State Machines (FSM)",
+        part: "part2",
+        layer: "Architectural Patterns",
+        color: "amber",
+        summary: "FSMs encode legal behavior modes, transition rules, entry/exit effects, and rejection paths for systems whose mode space is finite and explicit.",
+        path: ["State", "Event", "Guard", "Transition", "Entry/exit"],
+        thesis: "An FSM is not a fancy enum. It is a formal contract for allowed behavior. It prevents boolean state explosion by ensuring a system is in one meaningful mode, only accepts legal events for that mode, and executes entry/exit behavior at the transition boundary. In Roblox, FSMs are valuable for rounds, AI, tools, abilities, UI screens, matchmaking, and resource lifecycles.",
+        mechanics: [
+          "States represent mutually exclusive modes at one abstraction level.",
+          "Events request transitions; guards decide whether a transition is currently legal.",
+          "Entry actions start state-specific resources; exit actions clean them up.",
+          "Timers should be modeled as events or state-owned tasks with cancellation.",
+          "Nested or hierarchical FSMs are justified when mode count grows across dimensions."
+        ],
+        invariants: [
+          "Current state is always one of the declared states.",
+          "Every transition is declared or rejected explicitly.",
+          "Entry and exit actions are paired for resources.",
+          "State transitions are atomic from outside observers.",
+          "Illegal events do not partially mutate state."
+        ],
+        implementation: [
+          "Use transition tables indexed by state and event.",
+          "Keep guard functions pure where possible.",
+          "Publish StateChanged after commit, not before.",
+          "Include transition reason and source for debugging.",
+          "Split independent dimensions into separate state machines instead of multiplying states."
+        ],
+        failure: [
+          "State is duplicated by isRunning, isAttacking, isDead booleans.",
+          "Every state can jump to every other state, removing the value of the FSM.",
+          "task.wait inside state transition cannot be cancelled.",
+          "Entry starts animations but exit never stops them.",
+          "Observers see half-transitioned state."
+        ],
+        instrumentation: [
+          "Log old state, event, guard result, next state, and tick.",
+          "Track rejected events per state.",
+          "Expose current state and time-in-state.",
+          "Warn when transition actions exceed budget.",
+          "Snapshot last N transitions for debugging."
+        ],
+        code: `local transitions = {
+  Lobby = {StartCountdown = "Countdown"},
+  Countdown = {Cancel = "Lobby", Begin = "Active"},
+  Active = {Finish = "Results"},
+  Results = {Reset = "Lobby"}
+}
+
+local function send(machine, event)
+  local nextState = transitions[machine.state]
+    and transitions[machine.state][event]
+
+  if not nextState then
+    return false, "illegal_transition"
+  end
+
+  local oldState = machine.state
+  machine.state = nextState
+  machine.changed:Fire(oldState, nextState, event)
+  return true
+end`
+      },
+      {
+        id: "observer",
+        title: "Observer Pattern",
+        part: "part2",
+        layer: "Architectural Patterns",
+        color: "purple",
+        summary: "The Observer Pattern decouples publishers from subscribers by broadcasting domain facts through signals with controlled lifecycle and payload contracts.",
+        path: ["Subject", "Signal", "Subscriber", "Reaction", "Disconnect"],
+        thesis: "Observer is a decoupling pattern with lifecycle cost. It allows UI, audio, analytics, quests, and effects to react to a domain fact without the domain module knowing them. But excessive observer chains make execution implicit. Advanced use treats signals as post-commit facts with stable schemas and explicit subscription ownership.",
+        mechanics: [
+          "Subjects own facts and expose signals.",
+          "Observers own reactions and disconnect when their lifecycle ends.",
+          "Payloads are stable contracts, not arbitrary internal tables.",
+          "Critical rule sequencing should remain in the owner, not in subscriber order.",
+          "Signal libraries should define synchronous vs deferred dispatch semantics."
+        ],
+        invariants: [
+          "The publisher does not know concrete subscribers.",
+          "Subscribers do not mutate publisher private state.",
+          "Subscriptions have cleanup owners.",
+          "Fact events occur after authoritative commit unless marked otherwise.",
+          "Slow observers cannot silently stall hot publishers."
+        ],
+        implementation: [
+          "Use Signal modules for internal code and RemoteEvents for network boundaries.",
+          "Name facts in past tense: HealthChanged, ItemGranted, RoundStarted.",
+          "Store connections in lifecycle scopes.",
+          "Dispatch heavy observers through task.defer or job queues.",
+          "Expose listener counts during development."
+        ],
+        failure: [
+          "Observer chain hides core rule ordering.",
+          "Listeners leak after UI screen or character destruction.",
+          "Payload exposes mutable internal tables.",
+          "Signal fires before state commit and observers read stale data.",
+          "One slow observer stalls a publisher."
+        ],
+        instrumentation: [
+          "Track listener count per signal.",
+          "Warn when signal dispatch exceeds threshold.",
+          "Log signal fire count per frame.",
+          "Trace subscriptions by owner scope.",
+          "Record payload schema version."
+        ],
+        code: `local Signal = {}
+Signal.__index = Signal
+
+function Signal.new()
+  return setmetatable({listeners = {}}, Signal)
+end
+
+function Signal:connect(callback)
+  local token = {}
+  self.listeners[token] = callback
+  return function()
+    self.listeners[token] = nil
+  end
+end
+
+function Signal:fire(payload)
+  for _, callback in self.listeners do
+    callback(payload)
+  end
+end`
+      },
+      {
+        id: "modular-programming",
+        title: "Modular Programming",
+        part: "part2",
+        layer: "Architectural Patterns",
+        color: "blue",
+        summary: "Modular programming decomposes code into cohesive modules with explicit APIs, hidden internals, testable logic, and controlled dependency direction.",
+        path: ["Cohesion", "Public API", "Private internals", "Composition", "Tests"],
+        thesis: "ModuleScripts are not automatically modular architecture. Modular programming requires cohesion, stable interfaces, private implementation details, and dependency rules. A good Roblox module has a domain purpose, a small API, and no surprise global startup behavior. It should be replaceable by a fake in tests or by a different implementation in future architecture.",
+        mechanics: [
+          "Public API is the returned table or function.",
+          "Private helpers are local functions and local tables not returned.",
+          "Modules should expose capabilities, not raw internals.",
+          "Composition roots wire modules together.",
+          "Shared modules must be safe for clients if placed in ReplicatedStorage."
+        ],
+        invariants: [
+          "Each module has one primary reason to change.",
+          "No module reaches upward into its consumer.",
+          "No cyclic require exists between peer modules.",
+          "Public API remains stable or versioned.",
+          "Module side effects at require time are deliberate and documented."
+        ],
+        implementation: [
+          "Use domain names: InventoryService, PurchaseValidator, TimeFormat, AbilityConfig.",
+          "Return functions or tables with narrow methods.",
+          "Pass dependencies into start/init functions.",
+          "Keep config modules data-only when possible.",
+          "Extract common low-level utilities to break cycles."
+        ],
+        failure: [
+          "Util module grows into unrelated dumping ground.",
+          "Require-time code starts events before dependencies are configured.",
+          "Circular require returns incomplete table.",
+          "Module exposes internal mutable state.",
+          "Server-only module is placed in ReplicatedStorage."
+        ],
+        instrumentation: [
+          "Log module init/start order.",
+          "Track module load duration.",
+          "Analyze require graph for cycles.",
+          "Record API usage for deprecated functions.",
+          "Expose module health in developer console."
+        ],
+        code: `local PurchaseValidator = {}
+
+local function hasEnoughCurrency(profile, price)
+  return profile.coins >= price
+end
+
+function PurchaseValidator.validate(profile, itemConfig)
+  if not itemConfig then
+    return false, "unknown_item"
+  end
+  if not hasEnoughCurrency(profile, itemConfig.price) then
+    return false, "insufficient_currency"
+  end
+  return true
+end
+
+return PurchaseValidator`
+      },
+      {
+        id: "dependency-management",
+        title: "Dependency Management",
+        part: "part2",
+        layer: "Architectural Patterns",
+        color: "red",
+        summary: "Dependency management controls which modules know about which other modules, how services are wired, and how startup order avoids cycles and hidden global coupling.",
+        path: ["Require graph", "Composition root", "Dependency injection", "Lifecycle", "Teardown"],
+        thesis: "Dependencies are architecture. In Roblox, requires are easy, which makes dependency cycles and hidden service access easy. Advanced dependency management uses composition roots, dependency injection, interfaces, and explicit startup phases. A module should declare what it needs rather than reaching into arbitrary global service locators from deep internals.",
+        mechanics: [
+          "Require graph direction should be acyclic.",
+          "Composition roots create concrete services and pass dependencies.",
+          "Interfaces can be represented by tables with required functions.",
+          "Startup phases separate construction, dependency injection, start, and runtime.",
+          "Testability improves when dependencies can be replaced by fakes."
+        ],
+        invariants: [
+          "No circular requires between modules.",
+          "Dependencies flow from high-level composition to low-level implementation.",
+          "Modules do not start long-running behavior during require unless explicitly designed.",
+          "Runtime services are started once.",
+          "Shutdown or cleanup order is compatible with dependency order."
+        ],
+        implementation: [
+          "Use init(deps) then start() lifecycle for services.",
+          "Create a dependency graph table in ServerMain or ClientMain.",
+          "Reject missing dependencies during initialization.",
+          "Extract shared interfaces or utility modules to break cycles.",
+          "Prefer passing dependencies over calling global require paths from every module."
+        ],
+        failure: [
+          "A requires B and B requires A.",
+          "Module starts before its dependency is ready.",
+          "A module silently requires Workspace objects at load time.",
+          "Global service locator hides coupling.",
+          "Tests cannot isolate module because dependencies are hardcoded."
+        ],
+        instrumentation: [
+          "Print dependency graph during development.",
+          "Detect repeated start calls.",
+          "Measure init and start durations.",
+          "Assert required dependency methods exist.",
+          "Trace service lifecycle transitions."
+        ],
+        code: `local RoundService = {}
+
+function RoundService.init(deps)
+  assert(deps.RewardService, "RewardService dependency missing")
+  RoundService.rewards = deps.RewardService
+end
+
+function RoundService.start()
+  assert(RoundService.rewards, "RoundService not initialized")
+  print("RoundService started")
+end
+
+return RoundService`
+      },
+      {
+        id: "dod",
+        title: "Data-Oriented Design (DOD)",
+        part: "part2",
+        layer: "Architectural Patterns",
+        color: "green",
+        summary: "DOD arranges data around transformations and hot access patterns rather than object identity, improving clarity and performance for batch-heavy systems.",
+        path: ["Hot data", "Contiguous tables", "Batch loop", "Transform", "Commit"],
+        thesis: "Data-Oriented Design asks what data is processed, how often, and by which system. It is not an anti-OOP ideology; it is a performance and clarity discipline for simulation-heavy paths. In Roblox, DOD is valuable for projectiles, status effects, NPC perception, matchmaking scores, spatial grids, and replicated state compression.",
+        mechanics: [
+          "Group frequently read fields together and separate rarely used fields.",
+          "Use stable IDs to connect related tables.",
+          "Batch transforms over focused arrays or dictionaries.",
+          "Avoid Instance traversal in hot simulation loops.",
+          "Perform engine writes after data simulation where possible."
+        ],
+        invariants: [
+          "Each hot field has one writer system.",
+          "Entity removal clears every associated data table.",
+          "Batch loops touch only data they need.",
+          "Engine side effects are separated from pure data transforms.",
+          "Data layout is justified by observed access patterns."
+        ],
+        implementation: [
+          "Start from a measured hot loop.",
+          "List read/write fields and update frequency.",
+          "Use arrays for dense entity sets and dictionaries for sparse keyed sets.",
+          "Use swap-remove or free lists for dense arrays.",
+          "Keep debug views that map IDs back to Instances or players."
+        ],
+        failure: [
+          "Data tables become global mutable soup.",
+          "Systems write each other's fields without ownership.",
+          "Cleanup misses an ID in one table.",
+          "Data layout optimizes a non-hot path and hurts readability.",
+          "Engine Instances are mixed into every hot data row."
+        ],
+        instrumentation: [
+          "Track entity count and fields processed per system.",
+          "Measure batch loop time.",
+          "Count stale IDs after cleanup.",
+          "Profile memory for dense vs sparse layout.",
+          "Expose ID-to-debug-name mapping."
+        ],
+        code: `local ProjectileData = {
+  ids = {},
+  position = {},
+  velocity = {},
+  lifetime = {}
+}
+
+local function stepProjectiles(dt)
+  for i = #ProjectileData.ids, 1, -1 do
+    local id = ProjectileData.ids[i]
+    ProjectileData.position[id] += ProjectileData.velocity[id] * dt
+    ProjectileData.lifetime[id] -= dt
+
+    if ProjectileData.lifetime[id] <= 0 then
+      ProjectileData.position[id] = nil
+      ProjectileData.velocity[id] = nil
+      ProjectileData.lifetime[id] = nil
+      table.remove(ProjectileData.ids, i)
+    end
+  end
+end`
+      },
+      {
+        id: "ecs",
+        title: "Entity Component System (ECS)",
+        part: "part2",
+        layer: "Architectural Patterns",
+        color: "teal",
+        summary: "ECS models entities as identities, components as data, and systems as behavior over component queries.",
+        path: ["Entity ID", "Components", "Query", "System", "Mutation"],
+        thesis: "ECS is a formalized data-oriented architecture. It separates identity from data from behavior. An entity is not a class instance; it is an ID. Components are data records. Systems own behavior and operate on entities matching required component sets. In Roblox, ECS can model status effects, projectiles, interactables, AI, combat, and replicated simulation, but requires tooling and strict cleanup.",
+        mechanics: [
+          "Entities are IDs or stable handles.",
+          "Components are data tables indexed by entity.",
+          "Systems declare component reads and writes.",
+          "Queries find entities with required components.",
+          "System order defines semantics."
+        ],
+        invariants: [
+          "Destroyed entities have no remaining components.",
+          "Components are data-oriented and behavior-light.",
+          "Systems have declared read/write ownership.",
+          "System order is explicit.",
+          "Entity IDs are not reused unsafely without generation checks."
+        ],
+        implementation: [
+          "Use World modules that create/destroy entities and manage component tables.",
+          "Represent components as tables per component type.",
+          "Add generation numbers to avoid stale handles.",
+          "Build query helpers and debug inspectors.",
+          "Integrate Roblox Instances as views or handles, not as the whole ECS."
+        ],
+        failure: [
+          "Component data contains complex behavior and recreates OOP accidentally.",
+          "System order is implicit and changes bugs.",
+          "Destroyed entity leaves components behind.",
+          "Queries are expensive and repeated in hot loops without caching.",
+          "Debugging is impossible because IDs have no inspectable names."
+        ],
+        instrumentation: [
+          "Track entity count and component count.",
+          "Measure query time and system time.",
+          "Expose one-entity inspector.",
+          "Warn on stale handle usage.",
+          "Record system write conflicts."
+        ],
+        code: `local World = {
+  nextId = 0,
+  alive = {},
+  Health = {},
+  Velocity = {}
+}
+
+function World.create()
+  World.nextId += 1
+  local id = World.nextId
+  World.alive[id] = true
+  return id
+end
+
+function World.destroy(id)
+  World.alive[id] = nil
+  World.Health[id] = nil
+  World.Velocity[id] = nil
+end`
+      },
+      {
+        id: "simulation-thinking",
+        title: "Simulation Thinking",
+        part: "part2",
+        layer: "Architectural Patterns",
+        color: "blue",
+        summary: "Simulation thinking treats gameplay as state advanced by commands over time under explicit rules, rather than scattered direct mutations.",
+        path: ["State", "Input command", "Tick", "Rules", "Next state"],
+        thesis: "Simulation thinking is the foundation of deterministic systems, prediction, rollback, server authority, and replay. Instead of asking which event callback changes which Part, ask what state exists at tick N, what commands apply, and what state results at tick N+1. This model is especially powerful for combat, movement abilities, projectiles, match state, and economy transitions.",
+        mechanics: [
+          "Represent player actions as commands.",
+          "Advance simulation at fixed or controlled timesteps.",
+          "Separate simulation state from visual representation.",
+          "Keep rules centralized and replayable where possible.",
+          "Make side effects occur after simulation commits."
+        ],
+        invariants: [
+          "Simulation inputs are explicit commands or timed events.",
+          "Rules are deterministic enough for the intended system.",
+          "Views do not mutate simulation state directly.",
+          "Tick order is stable.",
+          "State can be inspected or snapshotted at boundaries."
+        ],
+        implementation: [
+          "Use command queues consumed on tick boundaries.",
+          "Use fixed timestep for systems requiring reproducibility.",
+          "Store minimal simulation state separately from Instances.",
+          "Emit view updates after state commit.",
+          "Build replay tools for command sequences."
+        ],
+        failure: [
+          "Physics callbacks, remotes, and UI events all mutate the same state directly.",
+          "Visual animation state becomes gameplay truth.",
+          "Variable dt changes gameplay outcome unexpectedly.",
+          "Commands are not timestamped or sequenced.",
+          "Snapshots include non-replayable external references."
+        ],
+        instrumentation: [
+          "Log tick, command count, and state hash.",
+          "Record command history for reproduction.",
+          "Measure simulation step cost.",
+          "Compare server and client state digests.",
+          "Expose tick drift and backlog."
+        ],
+        code: `local function stepSimulation(state, commands, dt)
+  local nextState = table.clone(state)
+
+  for _, command in commands do
+    if command.kind == "Move" then
+      nextState.position += command.direction * state.speed * dt
+    end
+  end
+
+  return nextState
+end`
+      },
+      {
+        id: "client-prediction",
+        title: "Client-Side Prediction",
+        part: "part2",
+        layer: "Architectural Patterns",
+        color: "amber",
+        summary: "Client-side prediction applies local simulation immediately, sends commands to the server, and reconciles against authoritative acknowledgements.",
+        path: ["Input", "Predict", "Send command", "Server ack", "Reconcile"],
+        thesis: "Prediction is a latency-hiding strategy, not a trust strategy. The client speculatively advances local state to preserve responsiveness. The server validates commands and returns authoritative snapshots or acknowledgements. The client removes acknowledged commands, rewinds to server state, and replays unacknowledged commands. This requires command sequencing, deterministic-enough simulation, and correction smoothing.",
+        mechanics: [
+          "Every predicted command has a monotonically increasing sequence number.",
+          "Client stores pending commands after applying them locally.",
+          "Server processes commands in legal order and returns last processed sequence.",
+          "Client discards acknowledged commands and replays pending commands.",
+          "Visual correction can be smoothed while collision authority remains accurate."
+        ],
+        invariants: [
+          "Server remains authoritative.",
+          "Predicted state is temporary and replaceable.",
+          "Commands, not final positions, are sent to the server.",
+          "Acknowledgements are monotonic.",
+          "Pending command buffer is bounded."
+        ],
+        implementation: [
+          "Use shared movement or ability simulation functions where possible.",
+          "Attach sequence and client timestamp to commands.",
+          "Keep local prediction buffer per controlled entity.",
+          "Compute correction magnitude and smooth visuals if below threshold.",
+          "Fall back to hard correction for severe divergence."
+        ],
+        failure: [
+          "Client prediction grants real rewards or damage.",
+          "Pending commands never clear due to bad ack comparison.",
+          "Client and server simulation rules diverge.",
+          "Correction snapping is visually unacceptable.",
+          "Server accepts impossible commands because validation is weak."
+        ],
+        instrumentation: [
+          "Display ping, pending command count, last sent sequence, last acknowledged sequence.",
+          "Measure correction distance and frequency.",
+          "Log rejected prediction commands by reason.",
+          "Compare predicted and authoritative velocity.",
+          "Track replay cost per frame."
+        ],
+        code: `local pending = {}
+local nextSequence = 0
+
+local function sendCommand(command)
+  nextSequence += 1
+  command.sequence = nextSequence
+
+  applyPredicted(command)
+  pending[command.sequence] = command
+  Remote:FireServer(command)
+end
+
+Remote.OnClientEvent:Connect(function(snapshot, ackSequence)
+  applyAuthoritative(snapshot)
+
+  for sequence in pending do
+    if sequence <= ackSequence then
+      pending[sequence] = nil
+    end
+  end
+
+  for sequence = ackSequence + 1, nextSequence do
+    local command = pending[sequence]
+    if command then
+      applyPredicted(command)
+    end
+  end
+end)`
+      },
+      {
+        id: "deterministic-thinking",
+        title: "Deterministic Thinking",
+        part: "part2",
+        layer: "Architectural Patterns",
+        color: "green",
+        summary: "Deterministic thinking designs systems so the same inputs, state, and order produce the same outputs, or so nondeterminism is isolated and controlled.",
+        path: ["Initial state", "Ordered input", "Pure rules", "State hash", "Replay"],
+        thesis: "Full determinism is difficult in Roblox because physics, floating point behavior, scheduling, networking, and external services can introduce nondeterminism. Deterministic thinking does not require every system to be perfectly deterministic. It requires knowing which parts must replay consistently, which parts are authoritative only, and which nondeterministic effects are cosmetic.",
+        mechanics: [
+          "Order commands explicitly by tick and sequence.",
+          "Use seeded random generators for replayable randomness.",
+          "Separate deterministic rules from engine physics where rollback or replay matters.",
+          "Avoid dependence on dictionary iteration order for gameplay outcomes.",
+          "Use state hashes for divergence detection."
+        ],
+        invariants: [
+          "Replayable systems consume ordered inputs only.",
+          "Randomness is seeded and logged when it affects outcomes.",
+          "Cosmetic nondeterminism cannot affect authoritative state.",
+          "Iteration order is stable where outcomes depend on order.",
+          "State hashing excludes non-semantic data."
+        ],
+        implementation: [
+          "Sort commands by tick, sequence, and stable ID before applying.",
+          "Use deterministic command logs for tests.",
+          "Keep physics-heavy interactions server-authoritative if deterministic replay is not feasible.",
+          "Use integer or quantized values where exact replay matters.",
+          "Build desync detectors comparing hashes across simulation points."
+        ],
+        failure: [
+          "pairs iteration order changes resolution outcome.",
+          "math.random affects combat without seed tracking.",
+          "Client and server use different dt values for authoritative outcomes.",
+          "Physics result is assumed replayable but is not controlled.",
+          "State hash includes cosmetic or timestamp fields."
+        ],
+        instrumentation: [
+          "Record command log and RNG seed per match.",
+          "Emit state hash per N ticks.",
+          "Warn on divergent hash with snapshot diff.",
+          "Track nondeterministic API usage in simulation modules.",
+          "Run replay tests offline with stored command logs."
+        ],
+        code: `table.sort(commands, function(a, b)
+  if a.tick ~= b.tick then
+    return a.tick < b.tick
+  end
+  if a.sequence ~= b.sequence then
+    return a.sequence < b.sequence
+  end
+  return a.actorId < b.actorId
+end)`
+      },
+      {
+        id: "parallel-luau-actors",
+        title: "Parallel Luau / Actor Model",
+        part: "part3",
+        layer: "Advanced Distributed Systems",
+        color: "purple",
+        summary: "Parallel Luau and Actors distribute CPU-heavy work into isolated execution contexts that communicate through messages and synchronize before unsafe engine interaction.",
+        path: ["Coordinator", "Actor message", "Parallel compute", "Synchronize", "Commit"],
+        thesis: "Parallel Luau is not general shared-memory threading. Its practical model is Actor isolation plus message passing. Scripts under Actors can process work in parallel, but shared mutable state must be avoided and not all engine APIs are parallel-safe. The ideal workload is independent, CPU-heavy, compact to serialize, and reducible to small results.",
+        mechanics: [
+          "Actor messages carry data across VM boundaries.",
+          "BindToMessageParallel handles messages in parallel context.",
+          "task.synchronize returns to serial context for unsafe operations.",
+          "ModuleScript state may be isolated per Actor VM.",
+          "Message copy cost can dominate small jobs."
+        ],
+        invariants: [
+          "Parallel workers do not mutate shared authoritative state directly.",
+          "Input payloads are compact and immutable for the job.",
+          "Results include job IDs for out-of-order completion.",
+          "Unsafe Instance mutation happens after synchronization.",
+          "Coordinator owns final commit."
+        ],
+        implementation: [
+          "Split work into coarse batches.",
+          "Use Actors for perception, scoring, generation, spatial analysis, and read-heavy calculations.",
+          "Send primitive data, compact arrays, or IDs rather than huge object graphs.",
+          "Use coordinator result queues.",
+          "Measure copy cost and compute cost separately."
+        ],
+        failure: [
+          "Tiny jobs run slower due to Actor overhead.",
+          "Workers attempt shared table mutation.",
+          "Unsafe APIs are called in parallel context.",
+          "Results arrive after job cancellation and still commit.",
+          "Module singleton assumptions break across Actor VMs."
+        ],
+        instrumentation: [
+          "Track job count, batch size, queue age, compute time, and commit time.",
+          "Log cancelled job results ignored.",
+          "Measure serialization/copy cost by payload size.",
+          "Expose active Actors and outstanding jobs.",
+          "Record parallel speedup versus serial baseline."
+        ],
+        code: `local actor = script:GetActor()
+
+actor:BindToMessageParallel("ScoreBatch", function(jobId, samples)
+  local total = 0
+  for _, sample in samples do
+    total += sample.weight * sample.value
+  end
+
+  task.synchronize()
+  actor:SendMessage("ScoreResult", jobId, total)
+end)`
+      },
+      {
+        id: "bitwise-compression",
+        title: "Bitwise Compression",
+        part: "part3",
+        layer: "Advanced Distributed Systems",
+        color: "green",
+        summary: "Bitwise compression packs booleans, small enums, quantized values, and protocol flags into compact integers using explicit bit layouts.",
+        path: ["Schema", "Quantize", "Pack", "Transmit", "Unpack"],
+        thesis: "Bitwise compression is protocol engineering. It trades readability and precision for lower payload size. It is justified on hot network paths or dense simulation snapshots, not rare UI messages. The layout is an API: every bit must have a documented position, width, range, version, and failure policy.",
+        mechanics: [
+          "bit32 operates on unsigned 32-bit integer space.",
+          "Booleans use one bit; small enums use ceil(log2(n)) bits.",
+          "Continuous values must be quantized before packing.",
+          "Packer and unpacker must share identical layout.",
+          "Validation still happens after unpacking."
+        ],
+        invariants: [
+          "Packet layout is documented and versioned.",
+          "Values are clamped before packing.",
+          "Unpackers reject unknown versions or impossible fields.",
+          "Quantization error is acceptable for the gameplay purpose.",
+          "Compression is applied only after measuring payload pressure."
+        ],
+        implementation: [
+          "Write pack-unpack roundtrip tests.",
+          "Reserve version bits for evolving schemas.",
+          "Use constants for bit positions and widths.",
+          "Keep debug decoders for packet inspection.",
+          "Avoid packing exact economic or persistent values unless lossless."
+        ],
+        failure: [
+          "Overflow silently truncates meaning.",
+          "Sender and receiver disagree on bit positions.",
+          "Quantization error affects competitive outcomes.",
+          "Packet version changes without migration.",
+          "Compression hides invalid client commands rather than validating them."
+        ],
+        instrumentation: [
+          "Track average packed vs unpacked payload bytes.",
+          "Log roundtrip test failures with binary representation.",
+          "Count unknown packet versions.",
+          "Measure time spent packing/unpacking hot loops.",
+          "Expose debug packet inspector."
+        ],
+        code: `local FLAGS_SPRINT = 0
+local FLAGS_CROUCH = 1
+local YAW_OFFSET = 8
+local YAW_WIDTH = 8
+
+local function packInput(sprint, crouch, yawDegrees)
+  local packet = 0
+  if sprint then packet = bit32.bor(packet, bit32.lshift(1, FLAGS_SPRINT)) end
+  if crouch then packet = bit32.bor(packet, bit32.lshift(1, FLAGS_CROUCH)) end
+
+  local yaw8 = math.clamp(math.floor((yawDegrees % 360) / 360 * 255 + 0.5), 0, 255)
+  packet = bit32.bor(packet, bit32.lshift(yaw8, YAW_OFFSET))
+  return packet
+end`
+      },
+      {
+        id: "rollback-networking",
+        title: "Rollback Networking",
+        part: "part3",
+        layer: "Advanced Distributed Systems",
+        color: "red",
+        summary: "Rollback networking stores historical simulation states, applies late inputs at the correct tick, and resimulates forward to hide latency while preserving correctness.",
+        path: ["Snapshot ring", "Late input", "Rollback tick", "Resimulate", "Correct view"],
+        thesis: "Rollback is prediction plus historical correction. It is most appropriate for deterministic or deterministic-enough simulations where inputs arrive late but must affect past ticks. The system stores snapshots, command history, and RNG state, rolls back to a previous tick, inserts the late input, and simulates forward. Roblox physics-heavy systems rarely support full rollback cleanly, so rollback should be scoped carefully.",
+        mechanics: [
+          "Snapshots must be compact enough to store for a window of ticks.",
+          "Command history must be ordered and replayable.",
+          "Simulation rules must be deterministic enough over the rollback window.",
+          "Visual state may need smoothing after resimulation.",
+          "Rollback window size trades memory and CPU for latency tolerance."
+        ],
+        invariants: [
+          "Every stored snapshot can fully restore the simulation domain.",
+          "Late inputs older than the rollback window are rejected or approximated.",
+          "Resimulation produces the same result from the same snapshot and commands.",
+          "External side effects are delayed until confirmed or made reversible.",
+          "Rollback cost is bounded."
+        ],
+        implementation: [
+          "Use ring buffers for snapshots and commands.",
+          "Store only the domain required for rollback.",
+          "Separate effects from simulation commit until safe.",
+          "Use state hashes to detect replay divergence.",
+          "Use fixed tick simulation."
+        ],
+        failure: [
+          "Snapshots include live Instances that cannot be restored deterministically.",
+          "Effects play multiple times during resimulation.",
+          "Rollback window is too large and frame spikes occur.",
+          "Randomness is not captured.",
+          "Commands mutate state outside the rollback domain."
+        ],
+        instrumentation: [
+          "Track rollback count, rollback ticks, and resimulated tick count.",
+          "Measure rollback CPU time.",
+          "Log late input age distribution.",
+          "Compare state hash before and after replay tests.",
+          "Count rejected late inputs."
+        ],
+        code: `local history = {}
+local HISTORY_SIZE = 120
+
+local function saveSnapshot(tick, state)
+  history[tick % HISTORY_SIZE] = {
+    tick = tick,
+    state = table.clone(state)
+  }
+end
+
+local function getSnapshot(tick)
+  local entry = history[tick % HISTORY_SIZE]
+  if entry and entry.tick == tick then
+    return table.clone(entry.state)
+  end
+  return nil
+end`
+      },
+      {
+        id: "interpolation-extrapolation",
+        title: "Interpolation & Extrapolation",
+        part: "part3",
+        layer: "Advanced Distributed Systems",
+        color: "blue",
+        summary: "Interpolation renders between known authoritative samples; extrapolation predicts beyond the newest sample when data is late.",
+        path: ["Snapshot buffer", "Render time offset", "Interpolate", "Extrapolate if needed", "Clamp correction"],
+        thesis: "Networked visuals should not display raw packet arrival jitter. Interpolation buffers snapshots and renders slightly in the past, allowing smooth movement between known states. Extrapolation predicts forward when snapshots are missing, but must be bounded because it accumulates error. In Roblox, this distinction is essential for remote entities, projectiles, NPCs, and any custom networked movement presentation.",
+        mechanics: [
+          "Interpolation needs at least two snapshots bracketing render time.",
+          "Render delay trades latency for smoothness.",
+          "Extrapolation uses velocity or last known derivative.",
+          "Extrapolation horizon must be capped.",
+          "Authoritative correction should blend visuals without corrupting simulation state."
+        ],
+        invariants: [
+          "Snapshot timestamps or ticks are monotonic.",
+          "Render time is computed from server time estimate or local buffer policy.",
+          "Extrapolation cannot exceed a configured maximum horizon.",
+          "Visual smoothing does not alter authoritative state.",
+          "Out-of-order snapshots are inserted or rejected predictably."
+        ],
+        implementation: [
+          "Maintain per-entity snapshot buffers sorted by timestamp.",
+          "Render at now - interpolationDelay.",
+          "Use lerp for positions and appropriate interpolation for rotations.",
+          "Clamp or snap if correction exceeds threshold.",
+          "Track buffer underrun and overrun rates."
+        ],
+        failure: [
+          "Rendering newest snapshot directly causes jitter.",
+          "Extrapolation runs unbounded and diverges.",
+          "Snapshots arrive out of order and corrupt buffer order.",
+          "Interpolation changes gameplay hit detection instead of only visuals.",
+          "Render delay is too high for responsive gameplay."
+        ],
+        instrumentation: [
+          "Track snapshot buffer length per entity.",
+          "Measure interpolation delay and extrapolation duration.",
+          "Count snaps and correction magnitudes.",
+          "Log out-of-order snapshot rate.",
+          "Display visual vs authoritative transform difference."
+        ],
+        code: `local function interpolate(a, b, renderTime)
+  local alpha = (renderTime - a.time) / (b.time - a.time)
+  alpha = math.clamp(alpha, 0, 1)
+
+  return {
+    time = renderTime,
+    position = a.position:Lerp(b.position, alpha),
+    velocity = a.velocity:Lerp(b.velocity, alpha)
+  }
+end`
+      },
+      {
+        id: "multithreaded-architecture",
+        title: "Multithreaded Architecture",
+        part: "part3",
+        layer: "Advanced Distributed Systems",
+        color: "purple",
+        summary: "Multithreaded architecture designs ownership, work partitioning, communication, and commit boundaries across serial and parallel execution contexts.",
+        path: ["Partition", "Dispatch", "Compute", "Reduce", "Commit"],
+        thesis: "Parallel Luau gives tools; multithreaded architecture decides where those tools are valid. The core question is partitionability. Can the work be divided without shared writes? Are inputs compact? Can results be reduced deterministically? Is the commit phase small? If not, parallelism becomes complexity without throughput.",
+        mechanics: [
+          "Use data partitioning by entity set, spatial cell, batch, or job type.",
+          "Avoid shared mutable writes across workers.",
+          "Use reductions to combine partial results.",
+          "Keep serial commit phase deterministic and small.",
+          "Design cancellation and stale result handling."
+        ],
+        invariants: [
+          "Parallel jobs never own final authoritative mutation.",
+          "Each job has ID, input version, and cancellation policy.",
+          "Result reduction is deterministic or order-independent.",
+          "Serial commit validates input version before applying.",
+          "Parallel work is measured against serial baseline."
+        ],
+        implementation: [
+          "Build a job scheduler with queues and worker Actors.",
+          "Use chunk sizes large enough to amortize message overhead.",
+          "Store results in a coordinator queue.",
+          "Use generation numbers for world snapshots.",
+          "Provide a serial fallback path."
+        ],
+        failure: [
+          "Parallel jobs write shared tables.",
+          "Workers receive huge object graphs.",
+          "Commit applies stale results after world version changes.",
+          "Thread count exceeds useful work and increases overhead.",
+          "Debugging lacks job IDs."
+        ],
+        instrumentation: [
+          "Track dispatch time, compute time, reduce time, and commit time.",
+          "Measure speedup ratio.",
+          "Count stale job results dropped.",
+          "Track worker utilization.",
+          "Log batch sizes and queue latency."
+        ],
+        code: `local function dispatchBatches(actorList, batches, worldVersion)
+  for index, batch in batches do
+    local actor = actorList[((index - 1) % #actorList) + 1]
+    actor:SendMessage("ProcessBatch", {
+      jobId = index,
+      worldVersion = worldVersion,
+      batch = batch
+    })
+  end
+end`
+      },
+      {
+        id: "cache-optimization",
+        title: "Cache Optimization",
+        part: "part3",
+        layer: "Advanced Distributed Systems",
+        color: "green",
+        summary: "Cache optimization reduces repeated expensive computation or lookup while controlling invalidation, memory growth, and staleness.",
+        path: ["Expensive lookup", "Cache key", "Store", "Invalidate", "Evict"],
+        thesis: "A cache is a correctness risk with performance benefits. It stores derived data, so it must know when the source changes. Roblox cache candidates include hierarchy lookups, component queries, spatial bins, computed configs, UI row models, path scores, and decoded network packets. Advanced cache design defines key, value, owner, invalidation, eviction, and staleness tolerance.",
+        mechanics: [
+          "Cache keys must uniquely identify the source data and version.",
+          "Invalidation can be event-driven, version-driven, TTL-based, or manual.",
+          "Caches need bounds to prevent memory growth.",
+          "Hot caches should avoid per-access allocation.",
+          "Do not cache values that are cheap or rarely used."
+        ],
+        invariants: [
+          "Cached values are derived and replaceable.",
+          "Every cache has an invalidation policy.",
+          "Cache memory is bounded or weakly referenced.",
+          "Stale cache use is impossible or tolerated explicitly.",
+          "Cache performance benefit is measured."
+        ],
+        implementation: [
+          "Use versioned keys for state-derived caches.",
+          "Use CollectionService signals or explicit events to invalidate query caches.",
+          "Use LRU or max-size maps for unbounded key domains.",
+          "Avoid caching Instances from temporary lifecycles without cleanup.",
+          "Expose hit rate and eviction rate."
+        ],
+        failure: [
+          "Cache returns old config after live update.",
+          "Cache grows per player, per entity, or per request forever.",
+          "Invalidation is harder than recomputation but hidden.",
+          "Cached Instance was destroyed.",
+          "Cache key misses version, producing stale view."
+        ],
+        instrumentation: [
+          "Track hit, miss, eviction, and invalidation counts.",
+          "Measure cache memory size.",
+          "Log stale detection in development.",
+          "Compare cached path cost with uncached baseline.",
+          "Expose largest keys by memory estimate."
+        ],
+        code: `local QueryCache = {
+  version = 0,
+  value = nil
+}
+
+local function invalidate()
+  QueryCache.version += 1
+  QueryCache.value = nil
+end
+
+local function getTaggedSnapshot(fetch)
+  if not QueryCache.value then
+    QueryCache.value = fetch()
+  end
+  return QueryCache.value, QueryCache.version
+end`
+      },
+      {
+        id: "batch-processing",
+        title: "Batch Processing",
+        part: "part3",
+        layer: "Advanced Distributed Systems",
+        color: "amber",
+        summary: "Batch processing groups many small operations into bounded chunks to reduce overhead, improve cache locality, control frame time, and amortize network or engine costs.",
+        path: ["Accumulate", "Chunk", "Process budget", "Flush", "Backpressure"],
+        thesis: "Batching is a throughput strategy. Instead of performing expensive work immediately for every event, accumulate work and process it at controlled boundaries. In Roblox this applies to entity updates, analytics, UI diffs, network notifications, DataStore writes, path scoring, and spatial queries. Batching must include backpressure so queues do not grow unbounded.",
+        mechanics: [
+          "Batches amortize fixed overhead across many items.",
+          "Frame budgets cap how much work occurs per tick.",
+          "Queues need priority, expiry, and backpressure policy.",
+          "Batch boundaries can affect semantics and latency.",
+          "Batching pairs well with DOD and parallel processing."
+        ],
+        invariants: [
+          "Queue size is bounded or backpressured.",
+          "Batch processing respects frame/time budget.",
+          "Items have idempotency or duplicate policy.",
+          "Latency-sensitive items are prioritized.",
+          "Failed batch items have retry or discard policy."
+        ],
+        implementation: [
+          "Use queues per work type.",
+          "Process until time budget or item count budget is exhausted.",
+          "Merge duplicate work by key where possible.",
+          "Use flush boundaries for network deltas.",
+          "Expose queue length and oldest age."
+        ],
+        failure: [
+          "Queue grows faster than processing and never recovers.",
+          "Batching adds unacceptable latency to critical actions.",
+          "A failed item blocks the whole queue.",
+          "Duplicate items cause repeated side effects.",
+          "Processing a huge batch creates frame spikes."
+        ],
+        instrumentation: [
+          "Track queue length, oldest item age, processed per tick, and dropped count.",
+          "Measure batch duration and item duration.",
+          "Record merge/deduplication savings.",
+          "Warn when backpressure activates.",
+          "Expose per-queue budgets."
+        ],
+        code: `local queue = {}
+local MAX_PER_STEP = 100
+
+local function enqueue(item)
+  table.insert(queue, item)
+end
+
+local function processBatch()
+  local count = math.min(MAX_PER_STEP, #queue)
+  for _ = 1, count do
+    local item = table.remove(queue, 1)
+    processItem(item)
+  end
+end`
+      },
+      {
+        id: "resource-lifecycle",
+        title: "Resource Lifecycle Management",
+        part: "part3",
+        layer: "Advanced Distributed Systems",
+        color: "red",
+        summary: "Resource lifecycle management controls creation, ownership, activation, deactivation, cleanup, pooling, and teardown of Instances, connections, tasks, assets, and state records.",
+        path: ["Create", "Activate", "Own", "Deactivate", "Destroy or recycle"],
+        thesis: "Every resource has a lifecycle even if the code does not acknowledge it. Instances are created and destroyed, remotes connect and disconnect, UI opens and closes, players join and leave, rounds start and end, Actors receive jobs and retire them. Advanced architecture makes ownership and cleanup explicit so systems remain stable under repeated lifecycle cycles.",
+        mechanics: [
+          "Resources include Instances, connections, threads, tables, caches, particles, animations, sounds, and network subscriptions.",
+          "Lifecycle phases should be explicit: constructed, started, active, stopping, destroyed.",
+          "Pooling trades memory for lower allocation cost but adds reset correctness requirements.",
+          "Teardown order matters when dependencies reference each other.",
+          "Idempotent cleanup prevents double-destroy bugs."
+        ],
+        invariants: [
+          "Every resource has exactly one cleanup owner.",
+          "Destroy/cleanup is idempotent.",
+          "No callback can mutate a destroyed owner.",
+          "Pooled resources are fully reset before reuse.",
+          "Lifecycle transitions are legal and observable."
+        ],
+        implementation: [
+          "Use Scope/Maid objects for cleanup ownership.",
+          "Represent service lifecycle with init, start, stop, destroy.",
+          "Use object pools only for measured hot allocation paths.",
+          "Attach generation tokens to async tasks.",
+          "Stress test repeated create/destroy cycles."
+        ],
+        failure: [
+          "A resource is destroyed twice and throws or corrupts state.",
+          "Pooled object retains old owner or event connections.",
+          "Async callback runs after owner destroyed.",
+          "Round resources leak into next round.",
+          "Stop order leaves dependent service using destroyed dependency."
+        ],
+        instrumentation: [
+          "Track live resource counts by type and owner.",
+          "Log lifecycle transitions.",
+          "Assert no operations after destroyed.",
+          "Measure pool hit/miss and reset errors.",
+          "Run lifecycle soak tests."
+        ],
+        code: `local Lifecycle = {}
+Lifecycle.__index = Lifecycle
+
+function Lifecycle.new()
+  return setmetatable({
+    state = "constructed",
+    cleanups = {}
+  }, Lifecycle)
+end
+
+function Lifecycle:addCleanup(callback)
+  table.insert(self.cleanups, callback)
+end
+
+function Lifecycle:destroy()
+  if self.state == "destroyed" then
+    return
+  end
+  self.state = "destroyed"
+  for _, cleanup in self.cleanups do
+    cleanup()
+  end
+  table.clear(self.cleanups)
+end`
+      },
+      {
+        id: "framework-architecture",
+        title: "Framework Architecture",
+        part: "part3",
+        layer: "Advanced Distributed Systems",
+        color: "blue",
+        summary: "Framework architecture defines conventions, lifecycle, dependency resolution, module boundaries, networking abstractions, and extension points for a whole Roblox codebase.",
+        path: ["Conventions", "Lifecycle", "DI", "Protocol", "Extensions"],
+        thesis: "A framework is a force multiplier and a risk multiplier. It can standardize service startup, dependency injection, remote routing, state stores, logging, and testing. It can also obscure control flow and trap the project in heavy abstractions. Advanced framework architecture keeps the framework thin, inspectable, replaceable, and aligned with Roblox runtime constraints.",
+        mechanics: [
+          "Frameworks define module discovery and lifecycle.",
+          "They often provide service/controller patterns, remote abstractions, logging, and dependency injection.",
+          "They should encode conventions, not hide engine fundamentals.",
+          "Extension points need stable contracts.",
+          "Framework overhead must be measured in startup time, memory, and debugging complexity."
+        ],
+        invariants: [
+          "Framework lifecycle is deterministic.",
+          "Services declare dependencies explicitly.",
+          "Networking abstraction still validates server authority.",
+          "Framework does not require cyclic dependencies.",
+          "Escape hatches exist for low-level engine behavior."
+        ],
+        implementation: [
+          "Start with project conventions before writing framework code.",
+          "Create minimal service lifecycle: init, start, stop.",
+          "Use registries that are explicit, not magical where possible.",
+          "Keep protocol schemas separate from route handlers.",
+          "Write framework documentation inside the repo."
+        ],
+        failure: [
+          "Framework hides which script actually owns state.",
+          "Auto-discovery order becomes startup semantics.",
+          "Abstraction prevents performance-critical optimization.",
+          "Remote wrappers make validation optional.",
+          "Every feature depends on the framework core directly."
+        ],
+        instrumentation: [
+          "Log service registration and startup order.",
+          "Measure framework startup duration.",
+          "Detect missing dependency declarations.",
+          "Trace remote route through abstraction.",
+          "Expose health panel for services/controllers."
+        ],
+        code: `local App = {}
+App.services = {}
+
+function App.register(name, service)
+  assert(not App.services[name], "Duplicate service " .. name)
+  App.services[name] = service
+end
+
+function App.start()
+  for name, service in App.services do
+    if service.init then
+      service:init(App.services)
+    end
+  end
+  for name, service in App.services do
+    if service.start then
+      service:start()
+    end
+  end
+end`
+      },
+      {
+        id: "distributed-thinking",
+        title: "Distributed System Thinking",
+        part: "part3",
+        layer: "Advanced Distributed Systems",
+        color: "purple",
+        summary: "Distributed system thinking treats server, clients, parallel workers, persistence, queues, and replicas as independent nodes communicating over unreliable, delayed, and versioned boundaries.",
+        path: ["Node", "Message", "Authority", "Consistency", "Recovery"],
+        thesis: "Roblox experiences are distributed systems. The server, every client, DataStore, MemoryStore, matchmaking, analytics, parallel Actors, and external services have different clocks, failure modes, visibility, and authority. Advanced architecture makes consistency models explicit: strong authority where required, eventual consistency where acceptable, idempotent retries for unreliable operations, and reconciliation when views diverge.",
+        mechanics: [
+          "Messages can arrive late, duplicate, out of order, or not at all depending on boundary.",
+          "Each node has partial knowledge and local timing.",
+          "Authority must be assigned per data domain.",
+          "Consistency can be strong, eventual, monotonic, or cosmetic depending on feature.",
+          "Recovery requires idempotency, versioning, retries, and conflict policy."
+        ],
+        invariants: [
+          "Each state domain has a defined authority and consistency model.",
+          "Cross-boundary operations are idempotent or safely retryable.",
+          "Messages include version, sequence, or operation ID when ordering matters.",
+          "Clients can recover from missed cosmetic messages via state snapshots.",
+          "Persistence conflict policy is explicit."
+        ],
+        implementation: [
+          "Classify features by consistency requirement.",
+          "Use operation IDs for purchases, trades, rewards, and persistence writes.",
+          "Use snapshots to repair missed deltas.",
+          "Use acknowledgement protocols for critical commands.",
+          "Design degradation: what happens if a dependency is slow or unavailable?"
+        ],
+        failure: [
+          "Assuming all clients see events at the same time.",
+          "Duplicate retry grants reward twice.",
+          "Client misses one delta and remains incorrect forever.",
+          "DataStore conflict overwrites newer progression.",
+          "Server trusts client clock."
+        ],
+        instrumentation: [
+          "Track operation IDs, retry counts, and duplicate suppression.",
+          "Measure message latency and acknowledgement latency.",
+          "Expose consistency repair count.",
+          "Log persistence conflict decisions.",
+          "Track client/server clock offset estimates."
+        ],
+        code: `local processedOperations = {}
+
+local function applyIdempotentGrant(player, operationId, grant)
+  local key = player.UserId .. ":" .. operationId
+  if processedOperations[key] then
+    return false, "duplicate_operation"
+  end
+
+  processedOperations[key] = true
+  grantReward(player, grant)
+  return true
+end`
+      }
+    ];
+
+    const byId = new Map(topics.map((topic) => [topic.id, topic]));
+    const byPart = new Map(parts.map((part) => [part.id, part]));
+    const visited = new Set([topics[0].id]);
+    let activeId = topics[0].id;
+    let activeTab = "thesis";
+    let filter = "";
+
+    const topicList = document.getElementById("topicList");
+    const topicCount = document.getElementById("topicCount");
+    const mapBody = document.getElementById("mapBody");
+    const flowPath = document.getElementById("flowPath");
+    const detailPanel = document.getElementById("detailPanel");
+    const topicSearch = document.getElementById("topicSearch");
+    const progressText = document.getElementById("progressText");
+    const progressFill = document.getElementById("progressFill");
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function getColors(key) {
+      return palette[key] || palette.blue;
+    }
+
+    function topicStyle(topic) {
+      const [color, soft] = getColors(topic.color);
+      return `--topic-color:${color};--topic-soft:${soft};`;
+    }
+
+    function partStyle(part) {
+      const [color] = getColors(part.color);
+      return `--part-color:${color};`;
+    }
+
+    function matches(topic) {
+      if (!filter) {
+        return true;
+      }
+      const text = [
+        topic.title,
+        topic.layer,
+        byPart.get(topic.part).name,
+        topic.summary,
+        topic.thesis,
+        topic.mechanics.join(" "),
+        topic.invariants.join(" "),
+        topic.implementation.join(" "),
+        topic.failure.join(" ")
+      ].join(" ").toLowerCase();
+      return text.includes(filter);
+    }
+
+    function setActive(id) {
+      if (!byId.has(id)) {
+        return;
+      }
+      activeId = id;
+      activeTab = "thesis";
+      visited.add(id);
+      render();
+    }
+
+    function renderList() {
+      const visible = topics.filter(matches);
+      topicCount.textContent = `${visible.length} shown`;
+
+      if (!visible.length) {
+        topicList.innerHTML = `<div class="empty">No system matches the search. Try "rollback", "authority", "cache", "Actor", "ECS", or "replication".</div>`;
+        return;
+      }
+
+      topicList.innerHTML = visible.map((topic) => {
+        const part = byPart.get(topic.part);
+        return `
+          <button class="topic-btn ${topic.id === activeId ? "active" : ""} ${visited.has(topic.id) ? "visited" : ""}"
+            type="button"
+            style="${topicStyle(topic)}"
+            data-topic="${topic.id}">
+            <span class="stripe" aria-hidden="true"></span>
+            <span>
+              <span class="topic-title">${escapeHtml(topic.title)}</span>
+              <span class="topic-meta">
+                <span class="tag">${escapeHtml(part.name.replace(/^Part \\d: /, ""))}</span>
+              </span>
+            </span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderMap() {
+      const routeHtml = route.map((item, index) => `
+        <span class="route-chip">${index + 1}. ${escapeHtml(item)}</span>
+      `).join("");
+
+      const primer = `
+        <article class="primer">
+          <h2>Advanced architectural model</h2>
+          <p>This widget treats Roblox Luau scripting as systems engineering: explicit authority, deterministic-enough simulation, bounded work, observable state, safe replication, lifecycle ownership, and measured optimization. Each node is evaluated by mechanics, invariants, implementation policy, failure modes, and instrumentation.</p>
+          <div class="route">${routeHtml}</div>
+        </article>
+      `;
+
+      const partsHtml = parts.map((part) => {
+        const partTopics = topics.filter((topic) => topic.part === part.id);
+        return `
+          <article class="part" style="${partStyle(part)}">
+            <div class="part-head">
+              <div>
+                <span class="part-name">${escapeHtml(part.name)}</span>
+                <p>${escapeHtml(part.description)}</p>
+              </div>
+              <span class="pill">${partTopics.length} nodes</span>
+            </div>
+            <div class="node-grid">
+              ${partTopics.map((topic) => `
+                <button class="node-btn ${topic.id === activeId ? "active" : ""}"
+                  type="button"
+                  style="${topicStyle(topic)}"
+                  data-topic="${topic.id}">
+                  <span class="node-title">${escapeHtml(topic.title)}</span>
+                  <span class="node-subtitle">${escapeHtml(topic.summary)}</span>
+                </button>
+              `).join("")}
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      mapBody.innerHTML = primer + partsHtml;
+    }
+
+    function renderFlow(topic) {
+      flowPath.innerHTML = topic.path.map((item, index) => `
+        <span class="flow-step">${escapeHtml(item)}</span>
+        ${index < topic.path.length - 1 ? `<span class="flow-arrow" aria-hidden="true">-&gt;</span>` : ""}
+      `).join("");
+    }
+
+    function renderTabs() {
+      return `
+        <div class="tabs" role="tablist" aria-label="Architecture detail sections">
+          ${tabs.map(([id, label]) => `
+            <button class="tab-btn ${id === activeTab ? "active" : ""}"
+              type="button"
+              role="tab"
+              aria-selected="${id === activeTab ? "true" : "false"}"
+              data-tab="${id}">
+              ${escapeHtml(label)}
+            </button>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function listSection(title, items) {
+      return `
+        <section class="card">
+          <h3>${escapeHtml(title)}</h3>
+          <ul class="list">
+            ${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+          </ul>
+        </section>
+      `;
+    }
+
+    function renderThesis(topic) {
+      const part = byPart.get(topic.part);
+      return `
+        <div class="stack">
+          <section class="card">
+            <h3>Engineering thesis</h3>
+            <p>${escapeHtml(topic.thesis)}</p>
+          </section>
+          <section class="card">
+            <h3>System contract</h3>
+            <div class="field-grid">
+              <div class="field">
+                <span class="field-label">Layer</span>
+                <span class="field-value">${escapeHtml(topic.layer)}</span>
+              </div>
+              <div class="field">
+                <span class="field-label">Part</span>
+                <span class="field-value">${escapeHtml(part.name)}</span>
+              </div>
+              <div class="field">
+                <span class="field-label">Primary responsibility</span>
+                <span class="field-value">${escapeHtml(topic.summary)}</span>
+              </div>
+              <div class="field">
+                <span class="field-label">Architectural pressure</span>
+                <span class="field-value">Ordering, ownership, latency, failure isolation, observability, and lifecycle correctness.</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderImplementation(topic) {
+      return `
+        <div class="stack">
+          ${listSection("Implementation policy", topic.implementation)}
+          <section class="code-shell">
+            <div class="code-head">
+              <span>${escapeHtml(topic.title)} implementation sketch</span>
+              <span>Luau</span>
+            </div>
+            <pre><code>${escapeHtml(topic.code)}</code></pre>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderActive(topic) {
+      if (activeTab === "mechanics") {
+        return listSection("Mechanics", topic.mechanics);
+      }
+      if (activeTab === "invariants") {
+        return listSection("Required invariants", topic.invariants);
+      }
+      if (activeTab === "implementation") {
+        return renderImplementation(topic);
+      }
+      if (activeTab === "failure") {
+        return listSection("Failure modes", topic.failure);
+      }
+      if (activeTab === "instrumentation") {
+        return listSection("Instrumentation and bug surface", topic.instrumentation);
+      }
+      return renderThesis(topic);
+    }
+
+    function renderDocs() {
+      return `
+        <nav class="docs" aria-label="Official Roblox documentation">
+          ${docs.map(([label, url]) => `
+            <a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">
+              ${escapeHtml(label)}
+            </a>
+          `).join("")}
+        </nav>
+      `;
+    }
+
+    function renderDetail() {
+      const topic = byId.get(activeId);
+      const part = byPart.get(topic.part);
+      detailPanel.setAttribute("style", topicStyle(topic));
+      detailPanel.innerHTML = `
+        <div class="kicker">
+          <span class="tag">${escapeHtml(part.name)}</span>
+          <span class="tag">${escapeHtml(topic.layer)}</span>
+        </div>
+        <h2 class="detail-title">${escapeHtml(topic.title)}</h2>
+        <p class="detail-summary">${escapeHtml(topic.summary)}</p>
+        ${renderTabs()}
+        ${renderActive(topic)}
+        ${renderDocs()}
+      `;
+      renderFlow(topic);
+    }
+
+    function renderProgress() {
+      const opened = visited.size;
+      const total = topics.length;
+      progressText.textContent = `${opened} of ${total} opened`;
+      progressFill.style.width = `${Math.round(opened / total * 100)}%`;
+    }
+
+    function render() {
+      renderList();
+      renderMap();
+      renderDetail();
+      renderProgress();
+    }
+
+    topicSearch.addEventListener("input", (event) => {
+      filter = event.target.value.trim().toLowerCase();
+      renderList();
+    });
+
+    document.addEventListener("click", (event) => {
+      const topicButton = event.target.closest("[data-topic]");
+      if (topicButton) {
+        setActive(topicButton.dataset.topic);
+        return;
+      }
+
+      const tabButton = event.target.closest("[data-tab]");
+      if (tabButton) {
+        activeTab = tabButton.dataset.tab;
+        renderDetail();
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.target.matches("input, textarea")) {
+        return;
+      }
+
+      const index = topics.findIndex((topic) => topic.id === activeId);
+      if (event.key === "ArrowRight") {
+        setActive(topics[(index + 1) % topics.length].id);
+      }
+      if (event.key === "ArrowLeft") {
+        setActive(topics[(index - 1 + topics.length) % topics.length].id);
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
